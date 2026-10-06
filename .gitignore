@@ -16,6 +16,7 @@ dist/
 # Logs, local data, and temporary files
 data/logs/
 data/memory/
+data/models/
 .tmp/
 *.log
 

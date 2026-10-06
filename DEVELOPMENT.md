@@ -15,7 +15,8 @@
 | --- | --- | --- |
 | 0 | Project Setup and Rules | Complete |
 | 1 | JARVIS Text Assistant | Complete |
-| 2–10 | Later project phases | Not started |
+| 2 | Voice Input and Voice Output | Implemented; live mic validation pending |
+| 3–10 | Later project phases | Not started |
 
 ## Architecture
 
@@ -69,4 +70,29 @@ after an individual request fails.
   direct user evaluation confirmed better Phase 1 response quality.
   No model download or Python package installation was performed.
 - Added provider unit tests and a mocked CLI workflow smoke test.
-- Phase 2 and all later features remain unimplemented.
+- Phase 2 and all later features were not part of the Phase 1 implementation.
+
+### Phase 2 – Voice Input and Voice Output
+
+- Added `SpeechRecognizer` and `TextToSpeechEngine` protocols with local Sherpa
+  Zipformer and Piper implementations using the existing `sounddevice` package.
+- Added an explicit one-turn `/voice` command. It captures mono float samples
+  from `sounddevice` at 16 kHz and feeds the approved int8 streaming Zipformer
+  model until endpoint detection or timeout.
+- The transcript goes to the same injected `ChatService` as typed messages.
+  Piper synthesizes the response in memory and `sounddevice` plays it through
+  the default output device. There is no always-listening mode or alternate LLM
+  path.
+- Audio is not recorded. Logs contain voice lifecycle events only, not audio,
+  transcript, or response content. Initialization and speech failures leave
+  normal text chat available; playback failures preserve the printed answer.
+- Added paths, CPU worker count, optional input device, and bounded listen-time
+  configuration. Added only the approved Sherpa model files and Piper
+  `en_US-lessac-medium` model/config to ignored local model storage.
+- Added mocked tests for configuration, STT capture, Piper playback, voice/chat
+  coordination, privacy, failure handling, and continued typed chat.
+- The local Ollama prompt check passed. Live microphone capture opened but
+  produced no recognized speech, so full physical voice-flow validation remains
+  pending. Piper's real blocking playback call returned without an error; audible
+  output was not independently confirmed.
+- Phase 3 and later features remain unimplemented.

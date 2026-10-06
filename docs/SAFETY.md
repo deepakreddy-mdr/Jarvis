@@ -1,7 +1,8 @@
 # JARVIS Safety and Permission Rules
 
-These rules define the boundary for future tool integrations. Phase 0 only stores
-the policy; it does not control applications, files, terminals, or browsers.
+These rules define the boundary for future tool integrations. Phase 0 stores the
+policy; Phases 1–2 handle text and explicitly requested speech only. Neither
+phase controls applications, files, terminals, or browsers.
 
 ## Default decision
 
@@ -33,3 +34,14 @@ the policy; it does not control applications, files, terminals, or browsers.
 
 Any future automation loop must provide a user-visible stop/cancel path before
 that loop is considered complete. Phase 0 has no automation loop to stop.
+
+## Phase 2 voice privacy
+
+- Microphone capture starts only after `/voice` and lasts for one utterance,
+  bounded by the configured timeout.
+- Captured audio and Piper output are held in memory and are not written as
+  recordings or audio files.
+- Logs record voice lifecycle status only. They do not contain captured audio,
+  transcripts, or response text.
+- Recognized speech uses the existing local Ollama provider and ChatService.
+  No voice-specific tools or actions are available.

@@ -9,6 +9,8 @@ from app.config import load_config
 from app.cli import run_chat
 from app.logging_config import configure_logging
 from app.providers import OllamaChatProvider
+from app.chat import ChatService
+from app.voice.session import VoiceSession
 
 
 def main(
@@ -48,11 +50,44 @@ def main(
         temperature=config.llm_temperature,
     )
     logger.info("JARVIS text assistant started", extra={"event": "startup"})
+
+    def create_voice_session(chat: ChatService) -> VoiceSession:
+        # Import audio/model providers only after the user explicitly enters /voice.
+        from app.voice.piper import PiperTextToSpeech
+        from app.voice.sherpa import SherpaOnnxRecognizer
+
+        assert config.stt_encoder_path is not None
+        assert config.stt_decoder_path is not None
+        assert config.stt_joiner_path is not None
+        assert config.stt_tokens_path is not None
+        assert config.tts_model_path is not None
+        assert config.tts_config_path is not None
+        return VoiceSession(
+            recognizer=SherpaOnnxRecognizer(
+                encoder_path=config.stt_encoder_path,
+                decoder_path=config.stt_decoder_path,
+                joiner_path=config.stt_joiner_path,
+                tokens_path=config.stt_tokens_path,
+                num_threads=config.stt_num_threads,
+                timeout_seconds=config.voice_timeout_seconds,
+                input_device=config.voice_input_device,
+                logger=logger,
+            ),
+            chat_service=chat,
+            tts_engine=PiperTextToSpeech(
+                model_path=config.tts_model_path,
+                config_path=config.tts_config_path,
+                logger=logger,
+            ),
+            logger=logger,
+        )
+
     return run_chat(
         provider,
         input_stream=input_stream,
         output_stream=output_stream,
         logger=logger,
+        voice_session_factory=create_voice_session,
     )
 
 

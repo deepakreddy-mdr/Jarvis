@@ -1,111 +1,126 @@
 # JARVIS
 
 JARVIS is a Windows-first personal AI desktop agent developed in phases. The
-repository currently implements **Phase 1 – JARVIS Text Assistant**. It accepts
-terminal text, sends one message to a configured local LLM provider, and prints
-the response. Phase 1 does not execute tools or retain conversation history.
+repository currently implements **Phase 2 – Text and Voice Assistant**. It
+accepts terminal text and an explicit one-turn `/voice` request, sends recognized
+speech through the same local chat service, and can speak the response. It does
+not always listen, save audio, execute tools, or retain conversation history.
 
 ## Requirements
 
 - Windows 10 or later, 64-bit.
-- Python 3.13.x. Phase 0 and Phase 1 use the existing Python 3.13.16 `.venv`.
-- Git.
-- Ollama 0.32.5 or compatible, with the approved `llama3:latest` model
-  already available locally. Phase 1 does not download models.
+- Python 3.13.x and Git. The project uses the existing Python 3.13.16 `.venv`.
+- Ollama 0.32.5 or compatible with the approved cached `llama3:latest` model.
+- Sherpa-ONNX streaming Zipformer English 20M int8 model files and Piper
+  `en_US-lessac-medium` voice files in the configured local paths below.
+- A working microphone and speakers supported by PortAudio/sounddevice.
 
-## Set up
+## Setup
 
 From the repository root in PowerShell:
 
 ```powershell
 if (-not (Test-Path .venv\Scripts\python.exe)) { python -m venv .venv }
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-```
-
-The current implementation needs no additional Python packages beyond those
-listed in `requirements.txt`; HTTP and JSON use Python's standard library. The
-existing `python-dotenv` dependency loads `.env`. If you need to install the
-manifest into the environment:
-
-```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Check that Ollama is installed and the model is already cached:
+Phase 2 adds `sounddevice`, `sherpa-onnx`, `sherpa-onnx-bin`, `piper-tts`, and
+`numpy`; pip installs their required package dependencies. Speech recognition
+and synthesis run locally. The application never downloads models. The
+approved model and voice assets use about 107 MB and live under `data/models/`,
+which is ignored by Git.
+
+Place only these approved files at the paths shown:
+
+- `data/models/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17/`
+  - `encoder-epoch-99-avg-1.int8.onnx`
+  - `decoder-epoch-99-avg-1.int8.onnx`
+  - `joiner-epoch-99-avg-1.int8.onnx`
+  - `tokens.txt`
+- `data/models/piper/`
+  - `en_US-lessac-medium.onnx`
+  - `en_US-lessac-medium.onnx.json`
+
+Official asset repositories: [Sherpa-ONNX streaming Zipformer model](https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17)
+and [Piper Lessac medium voice](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/lessac/medium).
+CPU inference is supported; GPU acceleration is optional and is not configured.
+
+Check Ollama and confirm the model is already cached:
 
 ```powershell
 ollama --version
 ollama list
 ```
 
-Confirm the list includes `llama3:latest`. Do not run `ollama pull`; this
-project's Phase 1 setup is intended to use the existing cached model. Ollama
-must be running locally before chat requests can succeed. If needed, start the
-Ollama Windows application or run `ollama serve` in a separate terminal.
+The list should include `llama3:latest`. Do not run `ollama pull`; the Phase 1
+model is expected to be cached. Ollama must be running locally. Start the
+Ollama Windows application or `ollama serve` in another terminal if needed.
 
 ## Configuration
 
-`.env.example` lists the Phase 1 variables. Copy it to `.env` if `.env` does
-not exist, then review the values:
+Copy `.env.example` to `.env`. Process environment variables take precedence.
+Never put credentials in source files. Ollama remains restricted to a local
+HTTP endpoint and requires no API key.
 
-- `JARVIS_LLM_PROVIDER`: currently `ollama`.
-- `JARVIS_OLLAMA_BASE_URL`: local HTTP endpoint; remote endpoints are rejected.
-- `JARVIS_OLLAMA_MODEL`: model identifier available in the local Ollama cache.
-- `JARVIS_LLM_TIMEOUT_SECONDS`: request timeout from 1 through 600 seconds.
-- `JARVIS_SYSTEM_PROMPT`: instructions that define JARVIS's assistant behavior.
-- `JARVIS_LLM_NUM_PREDICT`: maximum generated tokens; defaults to `256` and
-  accepts values from 1 through 8192.
-- `JARVIS_LLM_TEMPERATURE`: sampling temperature; defaults to `0.25` and
-  accepts values from 0 through 2.
-- `JARVIS_ENV`, `JARVIS_LOG_LEVEL`, `JARVIS_LOG_FILE`: existing Phase 0 settings.
+- `JARVIS_LLM_PROVIDER`, `JARVIS_OLLAMA_BASE_URL`, `JARVIS_OLLAMA_MODEL`,
+  `JARVIS_LLM_TIMEOUT_SECONDS`: Phase 1 local LLM settings.
+- `JARVIS_SYSTEM_PROMPT`, `JARVIS_LLM_NUM_PREDICT`,
+  `JARVIS_LLM_TEMPERATURE`: assistant instructions and generation settings.
+- `JARVIS_STT_ENCODER_PATH`, `JARVIS_STT_DECODER_PATH`,
+  `JARVIS_STT_JOINER_PATH`, `JARVIS_STT_TOKENS_PATH`: local Zipformer assets.
+- `JARVIS_STT_NUM_THREADS`: CPU worker count (default `2`).
+- `JARVIS_TTS_MODEL_PATH`, `JARVIS_TTS_CONFIG_PATH`: local Piper voice and
+  voice configuration.
+- `JARVIS_VOICE_INPUT_DEVICE`: optional sounddevice device name or ID; empty
+  uses the Windows default input device.
+- `JARVIS_VOICE_TIMEOUT_SECONDS`: wait limit for one utterance (default `15`,
+  range 1–120 seconds).
+- `JARVIS_ENV`, `JARVIS_LOG_LEVEL`, `JARVIS_LOG_FILE`: Phase 0 settings.
 
-Process environment variables take precedence over `.env`. Never put API keys,
-passwords, or other credentials in source files. Phase 1's local Ollama provider
-does not use an API key. The default system prompt asks JARVIS to be helpful and
-professional, answer directly, keep simple replies concise, avoid invented
-dialogue and human claims, state uncertainty, and never claim to execute
-computer actions. The token limit bounds response length. Temperature affects
-sampling but does not overcome a model's capability limits.
-
-## Run JARVIS
+## Run
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.main
 ```
 
-Enter a message at `You>`; JARVIS prints the model response at `JARVIS>`. Enter
-`/exit` or `/quit` to leave. Ctrl+C also stops the current terminal session.
-If Ollama cannot be reached, JARVIS displays a safe error and continues
-accepting input. It does not log the user's message or provider configuration.
-Structured JSON logs continue to be written to the configured log path.
+Type at `You>`. Enter `/voice` to capture and transcribe one utterance, send it
+through the same ChatService as typed messages, print the response, and play it
+through the default speakers. The microphone opens only for that explicit
+command and closes after one utterance. JARVIS then returns to the text prompt.
+Enter `/exit` or `/quit` to leave; Ctrl+C also stops the session.
 
-## Verify
+Audio is processed in memory and is not saved. Logs contain lifecycle events
+only, never captured audio, transcripts, answers, or sensitive configuration.
+If speech initialization, capture, Ollama, synthesis, or playback fails, JARVIS
+reports the issue and keeps typed chat available. Voice assets and device access
+are needed only for `/voice`.
+
+## Verification
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -v
-.\.venv\Scripts\python.exe -m compileall -q app tests
-.\.venv\Scripts\python.exe -m pip check
+\.venv\Scripts\python.exe -m unittest discover -v
+\.venv\Scripts\python.exe -m compileall -q app tests
+\.venv\Scripts\python.exe -m pip check
 ```
 
-The Phase 1 unit and workflow smoke tests use mocks/fakes and do not require a
-running Ollama server. The real local endpoint can be checked separately with
-`ollama list`; model inference requires the local Ollama service to be running.
+Unit tests use fakes and do not require audio hardware, local models, or a
+running Ollama server. A physical voice turn requires the model assets, a
+working microphone/speakers, and local Ollama.
 
-## Safety and scope
+## Scope and layout
 
-The Phase 0 default-deny policy remains in `app/safety/policy.py`. Phase 1 only
-performs text conversation; it does not call that policy to execute actions,
-and it adds no computer-control tools. See [`docs/SAFETY.md`](docs/SAFETY.md).
-Voice, RAG, persistent memory, browser automation, screen understanding, and
-autonomous planning are future phases and are not included.
-
-## Project layout
+The Phase 0 default-deny policy remains in `app/safety/policy.py`. Phase 2 only
+adds an explicitly requested speech interface; it does not execute actions.
+RAG, persistent memory, computer control, browser automation, screen
+understanding, and autonomous planning remain future phases.
 
 ```text
-app/             Configuration, logging, safety, text chat, and LLM providers
-docs/            Safety documentation
-tests/           Standard-library Phase 0 and Phase 1 tests
-requirements.txt Python runtime dependencies
+app/             Configuration, logging, safety, chat, and speech providers
+data/models/     Ignored local model and voice assets
+docs/            Safety policy
+tests/           Phase 0, Phase 1, and mocked Phase 2 tests
+requirements.txt Pinned Python dependencies
 ```
 
-See [`DEVELOPMENT.md`](DEVELOPMENT.md) for the architecture and progress log.
+See [DEVELOPMENT.md](DEVELOPMENT.md) for architecture and progress notes.

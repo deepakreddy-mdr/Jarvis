@@ -39,6 +39,15 @@ class AppConfig:
     system_prompt: str = _DEFAULT_SYSTEM_PROMPT
     llm_num_predict: int = _DEFAULT_LLM_NUM_PREDICT
     llm_temperature: float = _DEFAULT_LLM_TEMPERATURE
+    stt_encoder_path: Path | None = None
+    stt_decoder_path: Path | None = None
+    stt_joiner_path: Path | None = None
+    stt_tokens_path: Path | None = None
+    stt_num_threads: int = 2
+    tts_model_path: Path | None = None
+    tts_config_path: Path | None = None
+    voice_input_device: str | int | None = None
+    voice_timeout_seconds: float = 15.0
 
 
 def _is_loopback_url(value: str) -> bool:
@@ -131,6 +140,52 @@ def load_config(
     if not 0 <= llm_temperature <= 2:
         raise ValueError("JARVIS_LLM_TEMPERATURE must be between 0 and 2")
 
+    def configured_path(name: str, default: str) -> Path:
+        raw = os.getenv(name, default).strip()
+        if not raw:
+            raise ValueError(f"{name} must not be empty")
+        path = Path(raw).expanduser()
+        return (path if path.is_absolute() else root / path).resolve()
+
+    sherpa_dir = "data/models/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17"
+    stt_encoder_path = configured_path(
+        "JARVIS_STT_ENCODER_PATH", f"{sherpa_dir}/encoder-epoch-99-avg-1.int8.onnx"
+    )
+    stt_decoder_path = configured_path(
+        "JARVIS_STT_DECODER_PATH", f"{sherpa_dir}/decoder-epoch-99-avg-1.int8.onnx"
+    )
+    stt_joiner_path = configured_path(
+        "JARVIS_STT_JOINER_PATH", f"{sherpa_dir}/joiner-epoch-99-avg-1.int8.onnx"
+    )
+    stt_tokens_path = configured_path("JARVIS_STT_TOKENS_PATH", f"{sherpa_dir}/tokens.txt")
+    tts_model_path = configured_path(
+        "JARVIS_TTS_MODEL_PATH", "data/models/piper/en_US-lessac-medium.onnx"
+    )
+    tts_config_path = configured_path(
+        "JARVIS_TTS_CONFIG_PATH", "data/models/piper/en_US-lessac-medium.onnx.json"
+    )
+
+    raw_stt_threads = os.getenv("JARVIS_STT_NUM_THREADS", "2").strip()
+    try:
+        stt_num_threads = int(raw_stt_threads)
+    except ValueError as error:
+        raise ValueError("JARVIS_STT_NUM_THREADS must be an integer") from error
+    if not 1 <= stt_num_threads <= 16:
+        raise ValueError("JARVIS_STT_NUM_THREADS must be between 1 and 16")
+
+    raw_voice_timeout = os.getenv("JARVIS_VOICE_TIMEOUT_SECONDS", "15").strip()
+    try:
+        voice_timeout_seconds = float(raw_voice_timeout)
+    except ValueError as error:
+        raise ValueError("JARVIS_VOICE_TIMEOUT_SECONDS must be a number") from error
+    if not 1 <= voice_timeout_seconds <= 120:
+        raise ValueError("JARVIS_VOICE_TIMEOUT_SECONDS must be between 1 and 120")
+
+    raw_input_device = os.getenv("JARVIS_VOICE_INPUT_DEVICE", "").strip()
+    voice_input_device: str | int | None = (
+        int(raw_input_device) if raw_input_device.isdecimal() else raw_input_device or None
+    )
+
     log_file = Path(raw_log_file).expanduser()
     if not log_file.is_absolute():
         log_file = root / log_file
@@ -147,4 +202,13 @@ def load_config(
         system_prompt=system_prompt,
         llm_num_predict=llm_num_predict,
         llm_temperature=llm_temperature,
+        stt_encoder_path=stt_encoder_path,
+        stt_decoder_path=stt_decoder_path,
+        stt_joiner_path=stt_joiner_path,
+        stt_tokens_path=stt_tokens_path,
+        stt_num_threads=stt_num_threads,
+        tts_model_path=tts_model_path,
+        tts_config_path=tts_config_path,
+        voice_input_device=voice_input_device,
+        voice_timeout_seconds=voice_timeout_seconds,
     )
