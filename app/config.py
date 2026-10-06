@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -15,12 +17,36 @@ _ALLOWED_LOG_LEVELS = frozenset(logging.getLevelNamesMapping())
 
 @dataclass(frozen=True, slots=True)
 class AppConfig:
-    """Configuration values used by the Phase 0 application skeleton."""
+    """Validated configuration values used by JARVIS."""
 
     environment: str
     log_level: str
     log_file: Path
     project_root: Path
+    llm_provider: str | None = None
+    ollama_base_url: str | None = None
+    ollama_model: str | None = None
+    llm_timeout_seconds: float | None = None
+
+
+def _is_loopback_url(value: str) -> bool:
+    """Accept only local HTTP endpoints to keep prompts on this computer."""
+
+    try:
+        parsed = urlsplit(value)
+        if parsed.scheme != "http" or not parsed.hostname:
+            return False
+        if parsed.username or parsed.password or parsed.query or parsed.fragment:
+            return False
+        if parsed.path not in ("", "/"):
+            return False
+        port = parsed.port
+        if port is not None and not 1 <= port <= 65535:
+            return False
+        hostname = parsed.hostname.casefold()
+        return hostname == "localhost" or ipaddress.ip_address(hostname).is_loopback
+    except ValueError:
+        return False
 
 
 def load_config(
@@ -48,6 +74,27 @@ def load_config(
     if not raw_log_file:
         raise ValueError("JARVIS_LOG_FILE must not be empty")
 
+    raw_provider = os.getenv("JARVIS_LLM_PROVIDER", "").strip().lower()
+    llm_provider = raw_provider or None
+    if llm_provider is not None and llm_provider != "ollama":
+        raise ValueError("JARVIS_LLM_PROVIDER must be 'ollama'")
+
+    raw_ollama_url = os.getenv("JARVIS_OLLAMA_BASE_URL", "").strip()
+    ollama_base_url = raw_ollama_url or None
+    if ollama_base_url is not None and not _is_loopback_url(ollama_base_url):
+        raise ValueError("JARVIS_OLLAMA_BASE_URL must be a local HTTP URL")
+
+    raw_ollama_model = os.getenv("JARVIS_OLLAMA_MODEL", "").strip()
+    ollama_model = raw_ollama_model or None
+
+    raw_timeout = os.getenv("JARVIS_LLM_TIMEOUT_SECONDS", "").strip()
+    try:
+        llm_timeout_seconds = float(raw_timeout) if raw_timeout else None
+    except ValueError as error:
+        raise ValueError("JARVIS_LLM_TIMEOUT_SECONDS must be a number") from error
+    if llm_timeout_seconds is not None and not 1 <= llm_timeout_seconds <= 600:
+        raise ValueError("JARVIS_LLM_TIMEOUT_SECONDS must be between 1 and 600")
+
     log_file = Path(raw_log_file).expanduser()
     if not log_file.is_absolute():
         log_file = root / log_file
@@ -57,4 +104,8 @@ def load_config(
         log_level=log_level,
         log_file=log_file.resolve(),
         project_root=root,
+        llm_provider=llm_provider,
+        ollama_base_url=ollama_base_url,
+        ollama_model=ollama_model,
+        llm_timeout_seconds=llm_timeout_seconds,
     )

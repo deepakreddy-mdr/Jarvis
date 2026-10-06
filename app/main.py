@@ -1,19 +1,56 @@
-"""Minimal Phase 0 entry point; no LLM or computer-control features."""
+"""Phase 1 command-line entry point for the JARVIS text assistant."""
 
 from __future__ import annotations
 
+import sys
+from typing import TextIO
+
 from app.config import load_config
+from app.cli import run_chat
 from app.logging_config import configure_logging
+from app.providers import OllamaChatProvider
 
 
-def main() -> int:
-    """Load configuration and report that the Phase 0 skeleton starts."""
+def main(
+    *, input_stream: TextIO | None = None, output_stream: TextIO | None = None
+) -> int:
+    """Load configuration and run the interactive local text assistant."""
 
-    config = load_config()
+    input_stream = input_stream or sys.stdin
+    output_stream = output_stream or sys.stdout
+    try:
+        config = load_config()
+    except ValueError as error:
+        print(f"JARVIS configuration error: {error}", file=sys.stderr)
+        return 2
+
     logger = configure_logging(log_level=config.log_level, log_file=config.log_file)
-    logger.info("JARVIS Phase 0 project skeleton initialized", extra={"event": "startup"})
-    print("JARVIS Phase 0 project skeleton initialized.")
-    return 0
+    if (
+        config.llm_provider is None
+        or config.ollama_base_url is None
+        or config.ollama_model is None
+        or config.llm_timeout_seconds is None
+    ):
+        print(
+            "JARVIS configuration error: set JARVIS_LLM_PROVIDER, "
+            "JARVIS_OLLAMA_BASE_URL, JARVIS_OLLAMA_MODEL, and "
+            "JARVIS_LLM_TIMEOUT_SECONDS in .env.",
+            file=output_stream,
+        )
+        return 2
+
+    provider = OllamaChatProvider(
+        base_url=config.ollama_base_url,
+        model=config.ollama_model,
+        timeout_seconds=config.llm_timeout_seconds,
+    )
+    logger.info("JARVIS text assistant started", extra={"event": "startup"})
+    return run_chat(
+        provider,
+        input_stream=input_stream,
+        output_stream=output_stream,
+        logger=logger,
+    )
 
 
 if __name__ == "__main__":

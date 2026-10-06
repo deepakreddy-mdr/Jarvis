@@ -5,17 +5,33 @@
 - Complete and verify one phase before starting another.
 - Preserve existing functionality and prefer local, free components.
 - Do not commit secrets. Keep `.env` local; update `.env.example` with
-  placeholders only.
+  non-secret configuration examples only.
 - Unknown tool actions are denied. Risky actions require explicit confirmation.
-- Do not install future-phase packages or models during Phase 0.
+- Do not install future-phase packages or models before their phase is approved.
 
 ## Phase status
 
 | Phase | Name | Status |
 | --- | --- | --- |
 | 0 | Project Setup and Rules | Complete |
-| 1 | JARVIS Text Assistant | Not started |
+| 1 | JARVIS Text Assistant | Complete |
 | 2–10 | Later project phases | Not started |
+
+## Architecture
+
+The terminal entry point (`app.main`) loads the existing validated
+configuration and logging setup, constructs the selected configured provider,
+and runs the terminal loop (`app.cli`). The CLI delegates one message at a time
+to `ChatService` (`app.chat`), which calls the `ChatProvider` protocol. The
+Ollama implementation (`app.providers.ollama`) posts a non-streaming chat
+request using `urllib` and parses JSON using the Python standard library.
+
+Provider endpoint, model identifier, provider selection, and request timeout
+come from environment variables or `.env`; no endpoint/model is embedded in
+provider logic. The configured endpoint must use loopback HTTP. The provider
+does not execute tools, store conversation history, or log prompts/responses.
+Provider errors are converted to concise user-facing messages; the CLI remains
+available for another message after an individual request fails.
 
 ## Development log
 
@@ -26,10 +42,25 @@
   action policy.
 - Added `.env.example`, dependency manifest, safety documentation, and smoke
   tests.
-- Verified setup with Python 3.13.13 in an isolated `.venv`.
+- Verified setup with Python 3.13.16 in an isolated `.venv`.
 - Worked around the restricted terminal's protected default temporary folder by
-  setting `TEMP` and `TMP` to the ignored project `.tmp/` directory for setup.
+  setting `TEMP` and `TMP` to the ignored project `.tmp/` directory for setup
+  and tests.
 - The base Python executable prints a path-resolution warning, but the isolated
-  interpreter, pip, package import, application startup, and tests all run.
-- No LLM, cloud API, RAG, memory store, voice, or computer-control features were
-  added.
+  interpreter and package commands work.
+
+### Phase 1 – JARVIS Text Assistant
+
+- Added a `ChatProvider` protocol and an Ollama provider over the local HTTP
+  API. No new Python dependency was required.
+- Added a single-turn `ChatService` and text terminal loop. The provider is
+  injectable, so tests can use a fake and do not require the Ollama service.
+- Added configured local endpoint, model, provider name, and bounded request
+  timeout variables. The config rejects non-loopback endpoints.
+- Preserved Phase 0 configuration, structured logging, and safety policy.
+  Chat logs contain lifecycle events only, not prompts, responses, or provider
+  settings.
+- Configured `.env.example` for the approved cached `tinyllama:latest` model.
+  No model download or Python package installation was performed.
+- Added provider unit tests and a mocked CLI workflow smoke test.
+- Phase 2 and all later features remain unimplemented.
