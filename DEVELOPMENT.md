@@ -65,7 +65,8 @@ after an individual request fails.
 - Preserved Phase 0 configuration, structured logging, and safety policy.
   Chat logs contain lifecycle events only, not prompts, responses, or provider
   settings.
-- Configured `.env.example` for the approved cached `tinyllama:latest` model.
+- Configured `.env.example` for the approved cached `llama3:latest` model after
+  direct user evaluation confirmed better Phase 1 response quality.
   No model download or Python package installation was performed.
 - Added provider unit tests and a mocked CLI workflow smoke test.
 - Phase 2 and all later features remain unimplemented.

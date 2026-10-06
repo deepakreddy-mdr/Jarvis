@@ -10,7 +10,7 @@ the response. Phase 1 does not execute tools or retain conversation history.
 - Windows 10 or later, 64-bit.
 - Python 3.13.x. Phase 0 and Phase 1 use the existing Python 3.13.16 `.venv`.
 - Git.
-- Ollama 0.32.5 or compatible, with the approved `tinyllama:latest` model
+- Ollama 0.32.5 or compatible, with the approved `llama3:latest` model
   already available locally. Phase 1 does not download models.
 
 ## Set up
@@ -38,7 +38,7 @@ ollama --version
 ollama list
 ```
 
-Confirm the list includes `tinyllama:latest`. Do not run `ollama pull`; this
+Confirm the list includes `llama3:latest`. Do not run `ollama pull`; this
 project's Phase 1 setup is intended to use the existing cached model. Ollama
 must be running locally before chat requests can succeed. If needed, start the
 Ollama Windows application or run `ollama serve` in a separate terminal.

@@ -61,7 +61,7 @@ class OllamaProviderTests(unittest.TestCase):
     def setUp(self) -> None:
         self.provider = OllamaChatProvider(
             base_url="http://127.0.0.1:11434",
-            model="tinyllama:latest",
+            model="llama3:latest",
             timeout_seconds=7,
             system_prompt="Configured assistant instructions.",
             num_predict=128,
@@ -81,7 +81,7 @@ class OllamaProviderTests(unittest.TestCase):
         self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/chat")
         self.assertEqual(open_url.call_args.kwargs["timeout"], 7)
         payload = json.loads(request.data.decode("utf-8"))
-        self.assertEqual(payload["model"], "tinyllama:latest")
+        self.assertEqual(payload["model"], "llama3:latest")
         self.assertEqual(
             payload["messages"],
             [
@@ -135,7 +135,7 @@ class Phase1ConfigTests(unittest.TestCase):
         values = {
             "JARVIS_LLM_PROVIDER": "ollama",
             "JARVIS_OLLAMA_BASE_URL": "http://localhost:11434",
-            "JARVIS_OLLAMA_MODEL": "tinyllama:latest",
+            "JARVIS_OLLAMA_MODEL": "llama3:latest",
             "JARVIS_LLM_TIMEOUT_SECONDS": "120",
             "JARVIS_SYSTEM_PROMPT": "Custom assistant instructions.",
             "JARVIS_LLM_NUM_PREDICT": "384",
@@ -145,7 +145,7 @@ class Phase1ConfigTests(unittest.TestCase):
             config = load_config(env_file=Path("missing.env"))
         self.assertEqual(config.llm_provider, "ollama")
         self.assertEqual(config.ollama_base_url, "http://localhost:11434")
-        self.assertEqual(config.ollama_model, "tinyllama:latest")
+        self.assertEqual(config.ollama_model, "llama3:latest")
         self.assertEqual(config.llm_timeout_seconds, 120)
         self.assertEqual(config.system_prompt, "Custom assistant instructions.")
         self.assertEqual(config.llm_num_predict, 384)
