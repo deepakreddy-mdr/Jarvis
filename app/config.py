@@ -13,6 +13,15 @@ from dotenv import load_dotenv
 
 _ALLOWED_ENVIRONMENTS = frozenset({"development", "test", "production"})
 _ALLOWED_LOG_LEVELS = frozenset(logging.getLevelNamesMapping())
+_DEFAULT_SYSTEM_PROMPT = (
+    "You are JARVIS, a helpful and professional text assistant. "
+    "Answer the user's request directly. Be concise for simple questions and "
+    "greetings. Do not invent conversations, pretend to be multiple speakers, "
+    "or claim to be human. Clearly state uncertainty when appropriate. Do not "
+    "execute computer actions or claim that you have executed them."
+)
+_DEFAULT_LLM_NUM_PREDICT = 256
+_DEFAULT_LLM_TEMPERATURE = 0.25
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +36,9 @@ class AppConfig:
     ollama_base_url: str | None = None
     ollama_model: str | None = None
     llm_timeout_seconds: float | None = None
+    system_prompt: str = _DEFAULT_SYSTEM_PROMPT
+    llm_num_predict: int = _DEFAULT_LLM_NUM_PREDICT
+    llm_temperature: float = _DEFAULT_LLM_TEMPERATURE
 
 
 def _is_loopback_url(value: str) -> bool:
@@ -95,6 +107,30 @@ def load_config(
     if llm_timeout_seconds is not None and not 1 <= llm_timeout_seconds <= 600:
         raise ValueError("JARVIS_LLM_TIMEOUT_SECONDS must be between 1 and 600")
 
+    system_prompt = os.getenv("JARVIS_SYSTEM_PROMPT", _DEFAULT_SYSTEM_PROMPT).strip()
+    if not system_prompt:
+        raise ValueError("JARVIS_SYSTEM_PROMPT must not be empty")
+
+    raw_num_predict = os.getenv(
+        "JARVIS_LLM_NUM_PREDICT", str(_DEFAULT_LLM_NUM_PREDICT)
+    ).strip()
+    try:
+        llm_num_predict = int(raw_num_predict)
+    except ValueError as error:
+        raise ValueError("JARVIS_LLM_NUM_PREDICT must be an integer") from error
+    if not 1 <= llm_num_predict <= 8192:
+        raise ValueError("JARVIS_LLM_NUM_PREDICT must be between 1 and 8192")
+
+    raw_temperature = os.getenv(
+        "JARVIS_LLM_TEMPERATURE", str(_DEFAULT_LLM_TEMPERATURE)
+    ).strip()
+    try:
+        llm_temperature = float(raw_temperature)
+    except ValueError as error:
+        raise ValueError("JARVIS_LLM_TEMPERATURE must be a number") from error
+    if not 0 <= llm_temperature <= 2:
+        raise ValueError("JARVIS_LLM_TEMPERATURE must be between 0 and 2")
+
     log_file = Path(raw_log_file).expanduser()
     if not log_file.is_absolute():
         log_file = root / log_file
@@ -108,4 +144,7 @@ def load_config(
         ollama_base_url=ollama_base_url,
         ollama_model=ollama_model,
         llm_timeout_seconds=llm_timeout_seconds,
+        system_prompt=system_prompt,
+        llm_num_predict=llm_num_predict,
+        llm_temperature=llm_temperature,
     )

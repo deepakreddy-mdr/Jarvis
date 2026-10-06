@@ -63,6 +63,9 @@ class OllamaProviderTests(unittest.TestCase):
             base_url="http://127.0.0.1:11434",
             model="tinyllama:latest",
             timeout_seconds=7,
+            system_prompt="Configured assistant instructions.",
+            num_predict=128,
+            temperature=0.3,
         )
 
     def test_posts_configured_model_and_returns_message(self) -> None:
@@ -79,7 +82,15 @@ class OllamaProviderTests(unittest.TestCase):
         self.assertEqual(open_url.call_args.kwargs["timeout"], 7)
         payload = json.loads(request.data.decode("utf-8"))
         self.assertEqual(payload["model"], "tinyllama:latest")
-        self.assertEqual(payload["messages"], [{"role": "user", "content": "Hi"}])
+        self.assertEqual(
+            payload["messages"],
+            [
+                {"role": "system", "content": "Configured assistant instructions."},
+                {"role": "user", "content": "Hi"},
+            ],
+        )
+        self.assertEqual(payload["options"]["num_predict"], 128)
+        self.assertEqual(payload["options"]["temperature"], 0.3)
         self.assertFalse(payload["stream"])
 
     def test_connection_error_is_safe_and_does_not_include_endpoint(self) -> None:
@@ -126,6 +137,9 @@ class Phase1ConfigTests(unittest.TestCase):
             "JARVIS_OLLAMA_BASE_URL": "http://localhost:11434",
             "JARVIS_OLLAMA_MODEL": "tinyllama:latest",
             "JARVIS_LLM_TIMEOUT_SECONDS": "120",
+            "JARVIS_SYSTEM_PROMPT": "Custom assistant instructions.",
+            "JARVIS_LLM_NUM_PREDICT": "384",
+            "JARVIS_LLM_TEMPERATURE": "0.3",
         }
         with patch.dict(os.environ, values):
             config = load_config(env_file=Path("missing.env"))
@@ -133,6 +147,44 @@ class Phase1ConfigTests(unittest.TestCase):
         self.assertEqual(config.ollama_base_url, "http://localhost:11434")
         self.assertEqual(config.ollama_model, "tinyllama:latest")
         self.assertEqual(config.llm_timeout_seconds, 120)
+        self.assertEqual(config.system_prompt, "Custom assistant instructions.")
+        self.assertEqual(config.llm_num_predict, 384)
+        self.assertEqual(config.llm_temperature, 0.3)
+
+    def test_uses_assistant_prompt_and_sampling_defaults(self) -> None:
+        keys = (
+            "JARVIS_SYSTEM_PROMPT",
+            "JARVIS_LLM_NUM_PREDICT",
+            "JARVIS_LLM_TEMPERATURE",
+        )
+        with patch.dict(os.environ, {}, clear=False):
+            for key in keys:
+                os.environ.pop(key, None)
+            config = load_config(env_file=Path("missing.env"))
+
+        for required_instruction in (
+            "helpful and professional text assistant",
+            "Answer the user's request directly",
+            "Be concise for simple questions and greetings",
+            "Do not invent conversations",
+            "pretend to be multiple speakers",
+            "claim to be human",
+            "Clearly state uncertainty",
+            "Do not execute computer actions",
+            "claim that you have executed them",
+        ):
+            with self.subTest(instruction=required_instruction):
+                self.assertIn(required_instruction, config.system_prompt)
+        self.assertEqual(config.llm_num_predict, 256)
+        self.assertEqual(config.llm_temperature, 0.25)
+
+    def test_rejects_invalid_generation_settings(self) -> None:
+        with patch.dict(os.environ, {"JARVIS_LLM_NUM_PREDICT": "many"}):
+            with self.assertRaisesRegex(ValueError, "must be an integer"):
+                load_config(env_file=Path("missing.env"))
+        with patch.dict(os.environ, {"JARVIS_LLM_TEMPERATURE": "2.1"}):
+            with self.assertRaisesRegex(ValueError, "between 0 and 2"):
+                load_config(env_file=Path("missing.env"))
 
     def test_rejects_nonlocal_provider_endpoint(self) -> None:
         with patch.dict(os.environ, {"JARVIS_OLLAMA_BASE_URL": "https://example.com"}):

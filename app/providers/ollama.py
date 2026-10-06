@@ -14,14 +14,32 @@ from app.providers.base import ProviderError
 class OllamaChatProvider:
     """Call the configured local Ollama chat endpoint."""
 
-    def __init__(self, *, base_url: str, model: str, timeout_seconds: float) -> None:
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        model: str,
+        timeout_seconds: float,
+        system_prompt: str,
+        num_predict: int,
+        temperature: float,
+    ) -> None:
         if not base_url or not model:
             raise ValueError("Ollama endpoint and model configuration are required")
         if not 1 <= timeout_seconds <= 600:
             raise ValueError("timeout_seconds must be between 1 and 600")
+        if not system_prompt.strip():
+            raise ValueError("system_prompt must not be empty")
+        if not 1 <= num_predict <= 8192:
+            raise ValueError("num_predict must be between 1 and 8192")
+        if not 0 <= temperature <= 2:
+            raise ValueError("temperature must be between 0 and 2")
         self._chat_url = f"{base_url.rstrip('/')}/api/chat"
         self._model = model
         self._timeout_seconds = timeout_seconds
+        self._system_prompt = system_prompt
+        self._num_predict = num_predict
+        self._temperature = temperature
 
     def generate_response(self, message: str) -> str:
         """Send one non-streaming chat request and return the assistant text."""
@@ -29,7 +47,14 @@ class OllamaChatProvider:
         payload = json.dumps(
             {
                 "model": self._model,
-                "messages": [{"role": "user", "content": message}],
+                "messages": [
+                    {"role": "system", "content": self._system_prompt},
+                    {"role": "user", "content": message},
+                ],
+                "options": {
+                    "num_predict": self._num_predict,
+                    "temperature": self._temperature,
+                },
                 "stream": False,
             }
         ).encode("utf-8")

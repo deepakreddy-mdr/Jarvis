@@ -43,6 +43,9 @@ def main(
         base_url=config.ollama_base_url,
         model=config.ollama_model,
         timeout_seconds=config.llm_timeout_seconds,
+        system_prompt=config.system_prompt,
+        num_predict=config.llm_num_predict,
+        temperature=config.llm_temperature,
     )
     logger.info("JARVIS text assistant started", extra={"event": "startup"})
     return run_chat(

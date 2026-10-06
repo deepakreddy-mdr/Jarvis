@@ -52,11 +52,20 @@ not exist, then review the values:
 - `JARVIS_OLLAMA_BASE_URL`: local HTTP endpoint; remote endpoints are rejected.
 - `JARVIS_OLLAMA_MODEL`: model identifier available in the local Ollama cache.
 - `JARVIS_LLM_TIMEOUT_SECONDS`: request timeout from 1 through 600 seconds.
+- `JARVIS_SYSTEM_PROMPT`: instructions that define JARVIS's assistant behavior.
+- `JARVIS_LLM_NUM_PREDICT`: maximum generated tokens; defaults to `256` and
+  accepts values from 1 through 8192.
+- `JARVIS_LLM_TEMPERATURE`: sampling temperature; defaults to `0.25` and
+  accepts values from 0 through 2.
 - `JARVIS_ENV`, `JARVIS_LOG_LEVEL`, `JARVIS_LOG_FILE`: existing Phase 0 settings.
 
 Process environment variables take precedence over `.env`. Never put API keys,
 passwords, or other credentials in source files. Phase 1's local Ollama provider
-does not use an API key.
+does not use an API key. The default system prompt asks JARVIS to be helpful and
+professional, answer directly, keep simple replies concise, avoid invented
+dialogue and human claims, state uncertainty, and never claim to execute
+computer actions. The token limit bounds response length. Temperature affects
+sampling but does not overcome a model's capability limits.
 
 ## Run JARVIS
 

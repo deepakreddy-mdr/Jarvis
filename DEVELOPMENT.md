@@ -29,9 +29,11 @@ request using `urllib` and parses JSON using the Python standard library.
 Provider endpoint, model identifier, provider selection, and request timeout
 come from environment variables or `.env`; no endpoint/model is embedded in
 provider logic. The configured endpoint must use loopback HTTP. The provider
-does not execute tools, store conversation history, or log prompts/responses.
-Provider errors are converted to concise user-facing messages; the CLI remains
-available for another message after an individual request fails.
+also receives the configurable system prompt, `num_predict` token limit, and
+temperature from application configuration. It does not execute tools, store
+conversation history, or log prompts/responses. Provider errors are converted
+to concise user-facing messages; the CLI remains available for another message
+after an individual request fails.
 
 ## Development log
 
@@ -57,6 +59,9 @@ available for another message after an individual request fails.
   injectable, so tests can use a fake and do not require the Ollama service.
 - Added configured local endpoint, model, provider name, and bounded request
   timeout variables. The config rejects non-loopback endpoints.
+- Added a configurable JARVIS system prompt and Ollama generation options.
+  Defaults are 256 predicted tokens and temperature 0.25; both are validated
+  through the existing configuration loader.
 - Preserved Phase 0 configuration, structured logging, and safety policy.
   Chat logs contain lifecycle events only, not prompts, responses, or provider
   settings.
