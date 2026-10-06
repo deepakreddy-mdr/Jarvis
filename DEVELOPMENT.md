@@ -86,13 +86,20 @@ after an individual request fails.
 - Audio is not recorded. Logs contain voice lifecycle events only, not audio,
   transcript, or response content. Initialization and speech failures leave
   normal text chat available; playback failures preserve the printed answer.
-- Added paths, CPU worker count, optional input device, and bounded listen-time
-  configuration. Added only the approved Sherpa model files and Piper
+- Added paths, CPU worker count, configurable input device, and bounded listen-time
+  configuration. The example selects device ID 1, `Microphone Array (Senary Audio)`.
+  Added only the approved Sherpa model files and Piper
   `en_US-lessac-medium` model/config to ignored local model storage.
 - Added mocked tests for configuration, STT capture, Piper playback, voice/chat
   coordination, privacy, failure handling, and continued typed chat.
-- The local Ollama prompt check passed. Live microphone capture opened but
-  produced no recognized speech, so full physical voice-flow validation remains
-  pending. Piper's real blocking playback call returned without an error; audible
-  output was not independently confirmed.
+- The local Ollama prompt check passed. The earlier live microphone test opened
+  but produced no recognized speech. The STT reliability follow-up now returns a
+  non-empty transcript, though the tested sentence was recognized inaccurately;
+  a full physical voice-flow validation remains pending. Piper's real blocking
+  playback call returned without an error; audible output was not independently
+  confirmed.
+- STT reliability update: timeout now finalizes the Sherpa stream, drains ready
+  decoder work, and returns a non-empty final hypothesis. PortAudio input
+  overflow is reported distinctly. `.env.example` and the active `.env` select
+  the verified input device ID 1.
 - Phase 3 and later features remain unimplemented.

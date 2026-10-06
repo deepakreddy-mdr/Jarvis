@@ -124,12 +124,18 @@ class VoiceSessionTests(unittest.TestCase):
 
 
 class FakeAudioInputStream:
-    def __init__(self, callback, **_kwargs) -> None:
+    def __init__(self, callback, *, callback_status=None, **_kwargs) -> None:
         self.callback = callback
+        self.callback_status = callback_status
 
     def __enter__(self):
         for _ in range(2):
-            self.callback(np.zeros((1600, 1), dtype=np.float32), 1600, None, None)
+            self.callback(
+                np.zeros((1600, 1), dtype=np.float32),
+                1600,
+                None,
+                self.callback_status,
+            )
         return self
 
     def __exit__(self, *_args) -> None:
@@ -142,20 +148,26 @@ class FakeOnlineRecognizer:
         endpoint_after: int = 1,
         transcript: str = "Hello JARVIS",
         results: list[str] | None = None,
+        ready_after_finalization: int = 0,
     ) -> None:
         self.accepted: list[tuple[int, np.ndarray]] = []
         self.endpoint_after = endpoint_after
         self.transcript = transcript
         self.results = list(results or [])
+        self.ready_after_finalization = ready_after_finalization
+        self.decode_calls = 0
 
     def create_stream(self):
         return MagicMock()
 
-    def is_ready(self, _stream) -> bool:
+    def is_ready(self, stream) -> bool:
+        if getattr(stream, "finalized", False) and self.ready_after_finalization:
+            self.ready_after_finalization -= 1
+            return True
         return False
 
     def decode_stream(self, _stream) -> None:
-        return None
+        self.decode_calls += 1
 
     def is_endpoint(self, _stream) -> bool:
         return len(self.accepted) >= self.endpoint_after
@@ -182,6 +194,7 @@ class SherpaRecognizerTests(unittest.TestCase):
             joiner_path=Path("joiner"),
             tokens_path=Path("tokens"),
             timeout_seconds=2,
+            input_device=1,
             recognizer=recognizer,
             audio_module=audio,
         )
@@ -189,7 +202,14 @@ class SherpaRecognizerTests(unittest.TestCase):
         sample_rate, samples = recognizer.accepted[0]
         self.assertEqual(sample_rate, 16000)
         self.assertEqual(samples.shape, (1600,))
-        audio.InputStream.assert_called_once()
+        audio.InputStream.assert_called_once_with(
+            samplerate=16000,
+            channels=1,
+            dtype="float32",
+            blocksize=1600,
+            device=1,
+            callback=audio.InputStream.call_args.kwargs["callback"],
+        )
 
     def test_silence_endpoint_does_not_end_the_listening_window(self) -> None:
         recognizer = FakeOnlineRecognizer(results=["", "Hello JARVIS"])
@@ -209,13 +229,93 @@ class SherpaRecognizerTests(unittest.TestCase):
         self.assertEqual(stt.recognize_once(), "Hello JARVIS")
         self.assertEqual(len(recognizer.accepted), 2)
 
+    def test_timeout_finalizes_stream_drains_decoder_and_returns_final_result(self) -> None:
+        recognizer = FakeOnlineRecognizer(
+            endpoint_after=999,
+            transcript="Finalized speech",
+            ready_after_finalization=2,
+        )
+        created_streams = []
+
+        def create_stream():
+            stream = FakeStream(recognizer)
+            created_streams.append(stream)
+            return stream
+
+        recognizer.create_stream = create_stream
+        audio = MagicMock()
+        audio.InputStream.side_effect = FakeAudioInputStream
+        stt = SherpaOnnxRecognizer(
+            encoder_path=Path("encoder"),
+            decoder_path=Path("decoder"),
+            joiner_path=Path("joiner"),
+            tokens_path=Path("tokens"),
+            timeout_seconds=0.5,
+            input_device=1,
+            recognizer=recognizer,
+            audio_module=audio,
+        )
+        with patch("app.voice.sherpa.time.monotonic", side_effect=[0, 0, 0, 1]):
+            self.assertEqual(stt.recognize_once(), "Finalized speech")
+        self.assertTrue(created_streams[0].finalized)
+        self.assertEqual(recognizer.decode_calls, 2)
+
+    def test_empty_finalized_timeout_result_raises_no_speech_error(self) -> None:
+        recognizer = FakeOnlineRecognizer(endpoint_after=999, results=[""])
+        created_streams = []
+
+        def create_stream():
+            stream = FakeStream(recognizer)
+            created_streams.append(stream)
+            return stream
+
+        recognizer.create_stream = create_stream
+        audio = MagicMock()
+        audio.InputStream.side_effect = FakeAudioInputStream
+        stt = SherpaOnnxRecognizer(
+            encoder_path=Path("encoder"),
+            decoder_path=Path("decoder"),
+            joiner_path=Path("joiner"),
+            tokens_path=Path("tokens"),
+            timeout_seconds=0.5,
+            recognizer=recognizer,
+            audio_module=audio,
+        )
+        with patch("app.voice.sherpa.time.monotonic", side_effect=[0, 0, 0, 1]):
+            with self.assertRaisesRegex(SpeechRecognitionError, "No speech was detected"):
+                stt.recognize_once()
+        self.assertTrue(created_streams[0].finalized)
+
+    def test_portaudio_input_overflow_is_reported_distinctly(self) -> None:
+        recognizer = FakeOnlineRecognizer()
+        audio = MagicMock()
+        audio.InputStream.side_effect = lambda callback, **kwargs: FakeAudioInputStream(
+            callback,
+            callback_status=MagicMock(input_overflow=True),
+            **kwargs,
+        )
+        stt = SherpaOnnxRecognizer(
+            encoder_path=Path("encoder"),
+            decoder_path=Path("decoder"),
+            joiner_path=Path("joiner"),
+            tokens_path=Path("tokens"),
+            recognizer=recognizer,
+            audio_module=audio,
+        )
+        with self.assertRaisesRegex(SpeechRecognitionError, "Microphone input overflowed"):
+            stt.recognize_once()
+
 
 class FakeStream:
     def __init__(self, recognizer: FakeOnlineRecognizer) -> None:
         self.recognizer = recognizer
+        self.finalized = False
 
     def accept_waveform(self, sample_rate: int, samples: np.ndarray) -> None:
         self.recognizer._accept_waveform(sample_rate, samples)
+
+    def input_finished(self) -> None:
+        self.finalized = True
 
 
 class PiperTests(unittest.TestCase):

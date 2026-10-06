@@ -72,8 +72,9 @@ HTTP endpoint and requires no API key.
 - `JARVIS_STT_NUM_THREADS`: CPU worker count (default `2`).
 - `JARVIS_TTS_MODEL_PATH`, `JARVIS_TTS_CONFIG_PATH`: local Piper voice and
   voice configuration.
-- `JARVIS_VOICE_INPUT_DEVICE`: optional sounddevice device name or ID; empty
-  uses the Windows default input device.
+- `JARVIS_VOICE_INPUT_DEVICE`: sounddevice input device name or ID. The
+  example is set to device ID `1` (`Microphone Array (Senary Audio)`) based on
+  the verified Windows device; change it if that device ID differs locally.
 - `JARVIS_VOICE_TIMEOUT_SECONDS`: wait limit for one utterance (default `15`,
   range 1–120 seconds).
 - `JARVIS_ENV`, `JARVIS_LOG_LEVEL`, `JARVIS_LOG_FILE`: Phase 0 settings.
@@ -90,8 +91,11 @@ through the default speakers. The microphone opens only for that explicit
 command and closes after one utterance. JARVIS then returns to the text prompt.
 Enter `/exit` or `/quit` to leave; Ctrl+C also stops the session.
 
-Audio is processed in memory and is not saved. Logs contain lifecycle events
-only, never captured audio, transcripts, answers, or sensitive configuration.
+Audio is processed in memory and is not saved. If the listening timeout occurs
+without an endpoint, JARVIS finalizes the Sherpa stream and returns its result
+when it contains recognized text. Input-device overflow is reported separately
+from processing-queue overflow. Logs contain lifecycle events only, never
+captured audio, transcripts, answers, or sensitive configuration.
 If speech initialization, capture, Ollama, synthesis, or playback fails, JARVIS
 reports the issue and keeps typed chat available. Voice assets and device access
 are needed only for `/voice`.

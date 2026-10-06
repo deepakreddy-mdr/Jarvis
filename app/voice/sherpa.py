@@ -64,14 +64,17 @@ class SherpaOnnxRecognizer:
 
         audio_queue: queue.Queue[Any] = queue.Queue(maxsize=self._QUEUE_BLOCKS)
         overflow = False
+        input_overflow = False
 
         def on_audio(indata: Any, _frames: int, _time_info: Any, status: Any) -> None:
-            nonlocal overflow
+            nonlocal overflow, input_overflow
             if status:
                 self._logger.warning(
                     "Microphone reported an audio status",
                     extra={"event": "voice_stt_audio_status"},
                 )
+                if getattr(status, "input_overflow", False):
+                    input_overflow = True
             try:
                 audio_queue.put_nowait(indata.copy())
             except queue.Full:
@@ -89,6 +92,10 @@ class SherpaOnnxRecognizer:
                 callback=on_audio,
             ):
                 while time.monotonic() < deadline:
+                    if input_overflow:
+                        raise SpeechRecognitionError(
+                            "Microphone input overflowed; please try again."
+                        )
                     if overflow:
                         raise SpeechRecognitionError(
                             "Microphone processing fell behind; please try again."
@@ -111,6 +118,22 @@ class SherpaOnnxRecognizer:
                         # Endpoint detection can fire on initial room silence.
                         # Keep the explicit listening window open for speech.
                         self._recognizer.reset(stream)
+            if input_overflow:
+                raise SpeechRecognitionError(
+                    "Microphone input overflowed; please try again."
+                )
+            if overflow:
+                raise SpeechRecognitionError(
+                    "Microphone processing fell behind; please try again."
+                )
+            stream.input_finished()
+            while self._recognizer.is_ready(stream):
+                self._recognizer.decode_stream(stream)
+            result = self._recognizer.get_result(stream)
+            transcript = result if isinstance(result, str) else result.text
+            transcript = str(transcript).strip()
+            if transcript:
+                return transcript
             raise SpeechRecognitionError(
                 "No speech was detected before the listening timeout. Please try again."
             )
