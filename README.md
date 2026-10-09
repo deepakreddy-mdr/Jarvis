@@ -77,6 +77,41 @@ assets under `data/models/`, plus a working microphone and speakers. Device,
 model paths, and time limit are configurable in `.env.example`. Voice assets
 are unnecessary for the browser PDF demo.
 
+## Terminal computer commands (Phase 3)
+
+The terminal assistant supports a fixed set of single actions: report the
+current local time; open Notepad, Calculator, VS Code, or Chrome; list regular
+files directly inside the configured Downloads directory; and create one
+folder inside the configured creation directory. Example requests include
+`What time is it?`, `Open Notepad`, `List files in Downloads`, and
+`Create a folder named Course Notes`.
+
+Computer actions are routed deterministically before normal chat. They do not
+go through the LLM, and the LLM cannot select or invent executable commands.
+Only the fixed application mappings are launchable. VS Code and Chrome are
+reported unavailable unless found at one of the supported system-wide Windows
+install locations under Program Files. Per-user installs are intentionally not
+discovered because their executable directories are user-writable. Every
+candidate must remain inside its mapped installation root, and candidates
+whose path chain contains a symbolic link, junction, or other detectable
+reparse point are rejected. Launches use argument lists with `shell=False`.
+The checks do not authenticate binary signatures or prevent replacement of a
+binary after validation; they reduce exposure by restricting discovery to
+fixed system-wide locations and do not claim to eliminate local TOCTOU attacks.
+
+`JARVIS_DOWNLOADS_DIRECTORY` and `JARVIS_FOLDER_CREATION_DIRECTORY` in `.env`
+set the approved filesystem roots. They default to the current user's
+`Downloads` and `Documents` directories. JARVIS resolves and checks each root
+before use, lists only direct regular files (not subdirectories or links), and
+creates a single validated folder name without overwriting an existing item.
+The configured roots are pinned to their canonical startup paths and checked
+for reparse points on each operation. Folder creation rechecks the root before
+and after `mkdir`; Windows path-based operations still have a narrow concurrent
+path-replacement race because Python does not bind this operation to a verified
+directory handle. No files are deleted or overwritten. The computer-action
+tools are currently available in the terminal only; the PDF web assistant
+remains document-only.
+
 ## Configuration
 
 `.env.example` lists the non-secret settings. Copy it to `.env`; process
@@ -89,6 +124,8 @@ environment values take precedence. Never add secrets to source files.
   (default `all-minilm:latest`).
 - `JARVIS_SYSTEM_PROMPT`, `JARVIS_LLM_NUM_PREDICT`,
   `JARVIS_LLM_TEMPERATURE`: existing text assistant prompt and sampling.
+- `JARVIS_DOWNLOADS_DIRECTORY`, `JARVIS_FOLDER_CREATION_DIRECTORY`: approved
+  Phase 3 filesystem roots used by terminal computer actions.
 - Phase 0 logging and Phase 2 local speech paths/device settings remain as
   documented in `.env.example`.
 

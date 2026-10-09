@@ -18,7 +18,9 @@ _SAFE_ACTIONS = frozenset(
         "open_application",
         "open_folder",
         "read_file",
+        "list_directory",
         "create_folder",
+        "get_local_time",
     }
 )
 _CONFIRMATION_ACTIONS = frozenset(

@@ -32,6 +32,8 @@ class AppConfig:
     log_level: str
     log_file: Path
     project_root: Path
+    downloads_directory: Path
+    folder_creation_directory: Path
     llm_provider: str | None = None
     ollama_base_url: str | None = None
     ollama_model: str | None = None
@@ -170,6 +172,12 @@ def load_config(
     tts_config_path = configured_path(
         "JARVIS_TTS_CONFIG_PATH", "data/models/piper/en_US-lessac-medium.onnx.json"
     )
+    downloads_directory = configured_path(
+        "JARVIS_DOWNLOADS_DIRECTORY", str(Path.home() / "Downloads")
+    )
+    folder_creation_directory = configured_path(
+        "JARVIS_FOLDER_CREATION_DIRECTORY", str(Path.home() / "Documents")
+    )
 
     raw_stt_threads = os.getenv("JARVIS_STT_NUM_THREADS", "2").strip()
     try:
@@ -201,6 +209,8 @@ def load_config(
         log_level=log_level,
         log_file=log_file.resolve(),
         project_root=root,
+        downloads_directory=downloads_directory,
+        folder_creation_directory=folder_creation_directory,
         llm_provider=llm_provider,
         ollama_base_url=ollama_base_url,
         ollama_model=ollama_model,

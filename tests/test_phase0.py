@@ -51,6 +51,8 @@ class ConfigTests(unittest.TestCase):
 class SafetyPolicyTests(unittest.TestCase):
     def test_safe_actions_are_allowed_and_unknown_actions_are_denied(self) -> None:
         self.assertEqual(authorize_action("open_folder"), ActionDecision.ALLOWED)
+        self.assertEqual(authorize_action("list_directory"), ActionDecision.ALLOWED)
+        self.assertEqual(authorize_action("get_local_time"), ActionDecision.ALLOWED)
         self.assertEqual(authorize_action("unknown_action"), ActionDecision.DENIED)
 
     def test_risky_actions_need_explicit_confirmation(self) -> None:

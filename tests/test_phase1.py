@@ -168,6 +168,8 @@ class Phase1ConfigTests(unittest.TestCase):
             "JARVIS_SYSTEM_PROMPT",
             "JARVIS_LLM_NUM_PREDICT",
             "JARVIS_LLM_TEMPERATURE",
+            "JARVIS_DOWNLOADS_DIRECTORY",
+            "JARVIS_FOLDER_CREATION_DIRECTORY",
         )
         with patch.dict(os.environ, {}, clear=False):
             for key in keys:
@@ -189,6 +191,8 @@ class Phase1ConfigTests(unittest.TestCase):
                 self.assertIn(required_instruction, config.system_prompt)
         self.assertEqual(config.llm_num_predict, 256)
         self.assertEqual(config.llm_temperature, 0.25)
+        self.assertEqual(config.downloads_directory, (Path.home() / "Downloads").resolve())
+        self.assertEqual(config.folder_creation_directory, (Path.home() / "Documents").resolve())
 
     def test_rejects_invalid_generation_settings(self) -> None:
         with patch.dict(os.environ, {"JARVIS_LLM_NUM_PREDICT": "many"}):

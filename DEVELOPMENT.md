@@ -16,8 +16,9 @@
 | 0 | Project Setup and Rules | Complete |
 | 1 | JARVIS Text Assistant | Complete |
 | 2 | Voice Input and Voice Output | Implemented; live mic validation pending |
+| 3 | Basic Computer Control | Implemented; 86 automated tests pass |
 | 4 | RAG Knowledge System (local PDF demo) | Implemented; local end-to-end validated |
-| 3–10 | Later project phases | Not started |
+| 5–10 | Later project phases | Not started |
 
 ## Architecture
 
@@ -52,6 +53,44 @@ not persisted.
 Current limits: text-based PDFs only (no OCR), 25 MB and 500 pages maximum, one
 active document per process, and the index is lost when JARVIS stops. The UI is
 plain HTML/CSS/JavaScript with no frontend build step.
+
+Phase 3 adds a reusable fixed `ToolRegistry` in `app.tools.registry` and a
+deterministic `CommandRouter` in `app.tools.router`. The registry owns tool
+schemas, argument validation, safety-policy checks, handlers, structured
+results, and privacy-conscious lifecycle logs. Handlers are independent of the
+CLI so a separately approved interface can reuse them later. The CLI routes
+only recognized single actions to the registry; ordinary text continues
+through the existing `ChatService`, and `/voice` retains its existing session
+path. The RAG web routes do not invoke computer tools.
+
+The initial tools report local time, open four allowlisted applications, list
+direct regular files from the configured Downloads root, and create one folder
+under the configured creation root. Application paths come only from fixed
+Windows locations. VS Code and Chrome discovery checks each candidate under
+Program Files and Program Files (x86); per-user installs are excluded because
+their executable directories are user-writable. Resolved executable paths must
+remain under their fixed installation root, and detectable reparse points in
+the path chain are rejected. Launch uses `subprocess.Popen` with an argument
+list and `shell=False`.
+
+These checks do not authenticate executable signatures or prevent replacement
+after validation. Fixed system-wide roots reduce exposure to standard-user
+writable locations; local filesystem TOCTOU attacks are not claimed to be
+eliminated.
+
+Filesystem roots are pinned to their canonical paths when the registry is
+built, then rechecked for directory identity and detectable reparse points on
+each operation. Directory listing is non-recursive and skips links; folder
+names must be one safe path component, and existing entries are never
+overwritten. Folder creation rechecks the configured root immediately before
+and after `mkdir`. This is defense-in-depth, not a complete defense against a
+concurrent Windows junction/symlink replacement: `Path.resolve()` followed by
+path-based `mkdir()` cannot atomically bind the mutation to the directory that
+was verified. No claim is made that this closes TOCTOU or local filesystem
+attacks.
+
+Phase 3 configuration uses `JARVIS_DOWNLOADS_DIRECTORY` and
+`JARVIS_FOLDER_CREATION_DIRECTORY`. No new Python package is required.
 
 ## Development log
 
@@ -137,3 +176,19 @@ plain HTML/CSS/JavaScript with no frontend build step.
   embeddings and answer generation.
 - This work does not implement persistent storage, OCR, computer control,
   browser automation, memory, or autonomous actions.
+
+### Phase 3 – Basic Computer Control
+
+- Added a fixed tool registry and deterministic terminal command router; no
+  computer action is selected by the LLM.
+- Reused the existing default-deny safety policy and added only the safe action
+  classifications required for local time and directory listing.
+- Added allowlisted application launching, direct Downloads listing, and
+  single-folder creation under separately configured roots.
+- The tool handlers remain independent from CLI routing for later interface
+  reuse. The web/RAG endpoints remain document-only, and Phase 2 voice routing
+  remains unchanged.
+- All 86 automated tests pass, including existing Phase 0–2 and Phase 4 tests.
+  Compile checks, `pip check`, and `git diff --check` pass. Controlled Notepad
+  and Calculator launch requests returned successfully through the fixed
+  registry; visible window interaction was not independently verified.

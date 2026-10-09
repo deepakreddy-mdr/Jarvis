@@ -7,6 +7,8 @@ from typing import Callable, TextIO
 
 from app.chat import ChatService
 from app.providers.base import ChatProvider, ProviderError
+from app.tools.registry import ToolRegistry, ToolResult
+from app.tools.router import CommandRouter
 from app.voice import VoiceSession
 from app.voice.base import SpeechRecognitionError
 
@@ -18,12 +20,15 @@ def run_chat(
     output_stream: TextIO,
     logger: logging.Logger,
     voice_session_factory: Callable[[ChatService], VoiceSession] | None = None,
+    tool_registry: ToolRegistry | None = None,
+    command_router: CommandRouter | None = None,
 ) -> int:
     """Run an interactive text session until EOF or an explicit exit command."""
 
     chat = ChatService(provider)
     print(
-        "JARVIS assistant. Type /voice for one voice turn, or /exit or /quit to leave.",
+        "JARVIS assistant. Type /voice for one voice turn, or /exit or /quit to leave. "
+        "Computer commands: ask the time, open an approved app, list Downloads, or create a folder.",
         file=output_stream,
     )
     voice_session: VoiceSession | None = None
@@ -84,6 +89,29 @@ def run_chat(
             print("JARVIS> Please enter a message.", file=output_stream)
             continue
 
+        route = command_router.route(message) if command_router is not None else None
+        if route is not None and route.kind in {"clarify", "unsupported"}:
+            print(f"JARVIS> {route.message}", file=output_stream)
+            continue
+        if route is not None and route.kind == "action":
+            if tool_registry is None or route.tool_name is None:
+                print(
+                    "JARVIS> Computer actions are unavailable in this configuration.",
+                    file=output_stream,
+                )
+                continue
+            result = tool_registry.execute(route.tool_name, route.arguments)
+            logger.info(
+                "Computer action completed",
+                extra={
+                    "event": "computer_action",
+                    "tool": result.tool,
+                    "status": "completed" if result.success else "failed",
+                },
+            )
+            print(f"JARVIS> {_format_tool_result(result)}", file=output_stream)
+            continue
+
         logger.info(
             "Chat request received",
             extra={"event": "chat_request", "status": "started"},
@@ -106,3 +134,31 @@ def run_chat(
             extra={"event": "chat_request", "status": "completed"},
         )
         print(f"JARVIS> {answer}", file=output_stream)
+
+
+def _format_tool_result(result: ToolResult) -> str:
+    """Render structured tool results without sending them to the LLM."""
+
+    if not result.success:
+        return result.message
+    if result.tool == "get_local_time":
+        return f"The current local time is {result.data['time']} ({result.data['timezone']})."
+    if result.tool == "open_application":
+        labels = {
+            "notepad": "Notepad",
+            "calculator": "Calculator",
+            "vscode": "VS Code",
+            "chrome": "Chrome",
+        }
+        application = str(result.data.get("application", "application"))
+        return f"Launch request sent for {labels.get(application, 'application')}."
+    if result.tool == "list_downloads":
+        files = result.data.get("files", [])
+        if not files:
+            return "The configured Downloads directory contains no regular files."
+        return "Files in the configured Downloads directory:\n" + "\n".join(
+            f"- {name}" for name in files if isinstance(name, str)
+        )
+    if result.tool == "create_folder":
+        return f"Created folder: {result.data['name']}"
+    return result.message

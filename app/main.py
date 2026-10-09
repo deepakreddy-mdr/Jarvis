@@ -11,6 +11,8 @@ from app.logging_config import configure_logging
 from app.providers import OllamaChatProvider
 from app.chat import ChatService
 from app.voice.session import VoiceSession
+from app.tools.registry import build_tool_registry
+from app.tools.router import CommandRouter
 
 
 def main(
@@ -88,6 +90,12 @@ def main(
         output_stream=output_stream,
         logger=logger,
         voice_session_factory=create_voice_session,
+        tool_registry=build_tool_registry(
+            downloads_directory=config.downloads_directory,
+            creation_directory=config.folder_creation_directory,
+            logger=logger,
+        ),
+        command_router=CommandRouter(),
     )
 
 
