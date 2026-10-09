@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151d">
+  <title>JARVIS — Document Intelligence</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="JARVIS home">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3.8 34 12v16L20 36.2 6 28V12L20 3.8Z"/><path d="M13 16.2c1.6-2.4 4.1-3.6 7-3.6s5.4 1.2 7 3.6M13 24c1.6 2.4 4.1 3.6 7 3.6s5.4-1.2 7-3.6M20 12.8v14.4"/></svg></span>
+        <span><strong>J.A.R.V.I.S.</strong><small>DOCUMENT INTELLIGENCE</small></span>
+      </a>
+      <div class="sidebar-label">WORKSPACE</div>
+      <section class="document-card" aria-live="polite">
+        <div class="card-heading"><span class="file-icon" aria-hidden="true">PDF</span><span>Knowledge source</span></div>
+        <div id="document-empty" class="empty-document">
+          <span class="empty-orbit" aria-hidden="true">+</span>
+          <strong>No document selected</strong>
+          <span>Upload a subject PDF to start a grounded conversation.</span>
+        </div>
+        <div id="document-loaded" class="loaded-document" hidden>
+          <div class="ready-indicator"><i></i><span>DOCUMENT READY</span></div>
+          <h2 id="document-name">Document.pdf</h2>
+          <div class="document-metrics">
+            <div><strong id="page-count">0</strong><span>Pages</span></div>
+            <div><strong id="chunk-count">0</strong><span>Text chunks</span></div>
+          </div>
+          <p class="local-note"><span aria-hidden="true">◈</span> Indexed locally on this device</p>
+        </div>
+        <div id="progress" class="progress-block" hidden>
+          <div class="progress-copy"><span id="progress-message">Processing document…</span><span id="progress-count"></span></div>
+          <div class="progress-track"><i id="progress-bar"></i></div>
+        </div>
+        <label class="upload-button" for="pdf-file"><span aria-hidden="true">＋</span><span id="upload-button-text">Choose a PDF</span></label>
+        <input id="pdf-file" type="file" accept="application/pdf,.pdf" hidden>
+        <button id="clear-document" class="text-button" type="button" hidden>Clear current document</button>
+      </section>
+      <div class="sidebar-footer">
+        <span class="privacy-dot"></span><span>Private, local document processing</span>
+        <small>PDF content is used only to answer your questions.</small>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <div><div class="eyebrow">YOUR DOCUMENT, UNDERSTOOD</div><h1>Ask JARVIS</h1></div>
+        <div class="connection-pill"><i></i><span>LOCAL AI</span></div>
+      </header>
+      <section class="chat-area" aria-label="Document conversation">
+        <div id="welcome" class="welcome-state">
+          <div class="welcome-glyph" aria-hidden="true"><svg viewBox="0 0 52 52"><path d="M26 5 44 15.5v21L26 47 8 36.5v-21L26 5Z"/><path d="M18 22c1.8-2.7 4.5-4 8-4s6.2 1.3 8 4M18 30c1.8 2.7 4.5 4 8 4s6.2-1.3 8-4M26 18v16"/></svg></div>
+          <span class="welcome-kicker">DOCUMENT ASSISTANT</span>
+          <h2>Good afternoon.<br><em>What would you like to know?</em></h2>
+          <p>Upload a PDF on the left and ask questions. JARVIS will search its contents and show exactly where each answer came from.</p>
+          <div class="suggestion-row"><span>Try asking</span><button type="button" class="suggestion" data-question="Summarize the main topic of this document.">Summarize this document <b>↗</b></button></div>
+        </div>
+        <div id="messages" class="messages" aria-live="polite" aria-relevant="additions text"></div>
+      </section>
+      <section class="composer-wrap">
+        <div id="inline-error" class="inline-error" role="alert" hidden></div>
+        <form id="ask-form" class="composer">
+          <textarea id="question" rows="1" placeholder="Upload a PDF to start asking questions…" aria-label="Ask about your document" disabled></textarea>
+          <button id="send-button" class="send-button" type="submit" aria-label="Send question" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        </form>
+        <div class="composer-foot"><span><kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for a new line</span><span>Answers grounded in your selected document</span></div>
+      </section>
+      <footer class="app-footer"><span>JARVIS <i>•</i> DOCUMENT INTELLIGENCE</span><span>POWERED BY LOCAL AI</span></footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

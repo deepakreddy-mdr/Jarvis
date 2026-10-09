@@ -41,14 +41,20 @@ class OllamaChatProvider:
         self._num_predict = num_predict
         self._temperature = temperature
 
-    def generate_response(self, message: str) -> str:
+    def generate_response(
+        self, message: str, *, system_prompt: str | None = None
+    ) -> str:
         """Send one non-streaming chat request and return the assistant text."""
+
+        effective_system_prompt = system_prompt or self._system_prompt
+        if not effective_system_prompt.strip():
+            raise ValueError("system_prompt must not be empty")
 
         payload = json.dumps(
             {
                 "model": self._model,
                 "messages": [
-                    {"role": "system", "content": self._system_prompt},
+                    {"role": "system", "content": effective_system_prompt},
                     {"role": "user", "content": message},
                 ],
                 "options": {

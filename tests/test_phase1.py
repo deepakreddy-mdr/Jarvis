@@ -93,6 +93,17 @@ class OllamaProviderTests(unittest.TestCase):
         self.assertEqual(payload["options"]["temperature"], 0.3)
         self.assertFalse(payload["stream"])
 
+    def test_document_prompt_overrides_system_message_without_changing_chat_config(self) -> None:
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            {"message": {"content": "Document answer"}}
+        ).encode("utf-8")
+        with patch("app.providers.ollama.urlopen", return_value=response) as open_url:
+            self.provider.generate_response("Question", system_prompt="Only use context.")
+        payload = json.loads(open_url.call_args.args[0].data.decode("utf-8"))
+        self.assertEqual(payload["messages"][0]["content"], "Only use context.")
+        self.assertEqual(payload["model"], "llama3:latest")
+
     def test_connection_error_is_safe_and_does_not_include_endpoint(self) -> None:
         with patch(
             "app.providers.ollama.urlopen",
@@ -150,6 +161,7 @@ class Phase1ConfigTests(unittest.TestCase):
         self.assertEqual(config.system_prompt, "Custom assistant instructions.")
         self.assertEqual(config.llm_num_predict, 384)
         self.assertEqual(config.llm_temperature, 0.3)
+        self.assertEqual(config.ollama_embedding_model, "all-minilm:latest")
 
     def test_uses_assistant_prompt_and_sampling_defaults(self) -> None:
         keys = (

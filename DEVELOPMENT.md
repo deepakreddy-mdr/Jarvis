@@ -16,6 +16,7 @@
 | 0 | Project Setup and Rules | Complete |
 | 1 | JARVIS Text Assistant | Complete |
 | 2 | Voice Input and Voice Output | Implemented; live mic validation pending |
+| 4 | RAG Knowledge System (local PDF demo) | Implemented; local end-to-end validated |
 | 3–10 | Later project phases | Not started |
 
 ## Architecture
@@ -35,6 +36,22 @@ temperature from application configuration. It does not execute tools, store
 conversation history, or log prompts/responses. Provider errors are converted
 to concise user-facing messages; the CLI remains available for another message
 after an individual request fails.
+
+The browser demo (`python -m app.web`) builds one configured
+`OllamaChatProvider` and injects it into the existing `ChatService`. The RAG
+service extracts text page by page with `pypdf`, chunks each page independently,
+requests local vectors from the configured Ollama embedding model, and stores
+normalized vectors and page metadata in an in-memory NumPy index. Questions are
+embedded and ranked with cosine similarity. Relevant passages go through the
+same ChatService with a document-only system prompt and explicit page markers.
+Questions below the relevance threshold receive a fixed not-found answer
+without an LLM call. A loopback-only standard-library HTTP server serves the
+static interface and upload/status/ask/clear endpoints. Uploads and indexes are
+not persisted.
+
+Current limits: text-based PDFs only (no OCR), 25 MB and 500 pages maximum, one
+active document per process, and the index is lost when JARVIS stops. The UI is
+plain HTML/CSS/JavaScript with no frontend build step.
 
 ## Development log
 
@@ -103,3 +120,20 @@ after an individual request fails.
   overflow is reported distinctly. `.env.example` and the active `.env` select
   the verified input device ID 1.
 - Phase 3 and later features remain unimplemented.
+
+### Local PDF RAG demo
+
+- Added `pypdf` for in-memory text PDF extraction and configured the small local
+  `all-minilm:latest` Ollama embedding model. No embedding framework or vector
+  database dependency was added; cosine similarity uses the existing NumPy.
+- Added page-aware chunk records, local embeddings, an in-memory similarity
+  index, a grounded answer prompt, and source page reporting. The configured
+  local Ollama chat provider and ChatService are reused.
+- Added a loopback-only Python HTTP server and responsive static frontend with
+  PDF upload, indexing progress, ready state, multiple questions, source
+  badges, clear/replace controls, and friendly errors.
+- Upload data remains in memory; document text and questions are not logged.
+  PDF content is sent only to the configured local Ollama endpoint for
+  embeddings and answer generation.
+- This work does not implement persistent storage, OCR, computer control,
+  browser automation, memory, or autonomous actions.

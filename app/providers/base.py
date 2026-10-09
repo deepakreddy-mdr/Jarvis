@@ -12,5 +12,7 @@ class ProviderError(Exception):
 class ChatProvider(Protocol):
     """Contract implemented by providers that can answer one user message."""
 
-    def generate_response(self, message: str) -> str:
+    def generate_response(
+        self, message: str, *, system_prompt: str | None = None
+    ) -> str:
         """Return a model response, or raise :class:`ProviderError`."""

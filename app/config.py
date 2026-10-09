@@ -39,6 +39,7 @@ class AppConfig:
     system_prompt: str = _DEFAULT_SYSTEM_PROMPT
     llm_num_predict: int = _DEFAULT_LLM_NUM_PREDICT
     llm_temperature: float = _DEFAULT_LLM_TEMPERATURE
+    ollama_embedding_model: str | None = None
     stt_encoder_path: Path | None = None
     stt_decoder_path: Path | None = None
     stt_joiner_path: Path | None = None
@@ -107,6 +108,11 @@ def load_config(
 
     raw_ollama_model = os.getenv("JARVIS_OLLAMA_MODEL", "").strip()
     ollama_model = raw_ollama_model or None
+
+    raw_embedding_model = os.getenv("JARVIS_OLLAMA_EMBEDDING_MODEL", "all-minilm:latest").strip()
+    if not raw_embedding_model:
+        raise ValueError("JARVIS_OLLAMA_EMBEDDING_MODEL must not be empty")
+    ollama_embedding_model = raw_embedding_model
 
     raw_timeout = os.getenv("JARVIS_LLM_TIMEOUT_SECONDS", "").strip()
     try:
@@ -202,6 +208,7 @@ def load_config(
         system_prompt=system_prompt,
         llm_num_predict=llm_num_predict,
         llm_temperature=llm_temperature,
+        ollama_embedding_model=ollama_embedding_model,
         stt_encoder_path=stt_encoder_path,
         stt_decoder_path=stt_decoder_path,
         stt_joiner_path=stt_joiner_path,
