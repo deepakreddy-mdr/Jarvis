@@ -18,7 +18,8 @@
 | 2 | Voice Input and Voice Output | Implemented; live mic validation pending |
 | 3 | Basic Computer Control | Implemented; 86 automated tests pass |
 | 4 | RAG Knowledge System (local PDF demo) | Implemented; local end-to-end validated |
-| 5–10 | Later project phases | Not started |
+| 5 | Unified AI Assistant Dashboard | Implemented; awaiting review |
+| 6–10 | Later project phases | Not started |
 
 ## Architecture
 
@@ -89,8 +90,29 @@ path-based `mkdir()` cannot atomically bind the mutation to the directory that
 was verified. No claim is made that this closes TOCTOU or local filesystem
 attacks.
 
+Phase 5 extends that web server with separate `/api/chat` and `/api/action`
+routes. The chat endpoint uses the same configured `ChatService` as RAG; recent
+chat turns are held in browser memory and sent as validated user/assistant
+context, not persisted. The action endpoint accepts command text only, routes
+through the existing deterministic `CommandRouter`, and executes only through
+the existing `ToolRegistry` and default-deny safety policy. General chat,
+Document Q&A, and Computer Actions remain separate modes; no action request is
+sent to the LLM. The CLI `/voice` path and Phase 2 speech modules are unchanged.
+
+The server binds only to `127.0.0.1`. Every GET validates the expected Host;
+every POST also validates same-origin Origin, the per-process CSRF token, and
+rejects non-same-origin `Sec-Fetch-Site` values when provided. CORS is not
+enabled. The token is embedded into the no-store dashboard response, and all
+mutating routes require it, including upload, ask, action, and clear. These
+browser controls do not authenticate malicious local processes running as the
+same Windows user. Existing PDF byte/page/chunk limits and source-page results
+are unchanged.
+
 Phase 3 configuration uses `JARVIS_DOWNLOADS_DIRECTORY` and
 `JARVIS_FOLDER_CREATION_DIRECTORY`. No new Python package is required.
+
+Phase 5 adds no package dependencies. The dashboard remains plain HTML, CSS,
+and JavaScript served by the Python standard-library server.
 
 ## Development log
 

@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10151d">
-  <title>JARVIS — Document Intelligence</title>
+  <meta name="jarvis-csrf-token" content="__JARVIS_CSRF_TOKEN__">
+  <title>JARVIS — Local AI Assistant</title>
   <link rel="stylesheet" href="/app.css">
   <script src="/app.js" defer></script>
 </head>
@@ -13,9 +14,9 @@
     <aside class="sidebar">
       <a class="brand" href="/" aria-label="JARVIS home">
         <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3.8 34 12v16L20 36.2 6 28V12L20 3.8Z"/><path d="M13 16.2c1.6-2.4 4.1-3.6 7-3.6s5.4 1.2 7 3.6M13 24c1.6 2.4 4.1 3.6 7 3.6s5.4-1.2 7-3.6M20 12.8v14.4"/></svg></span>
-        <span><strong>J.A.R.V.I.S.</strong><small>DOCUMENT INTELLIGENCE</small></span>
+        <span><strong>J.A.R.V.I.S.</strong><small>LOCAL AI ASSISTANT</small></span>
       </a>
-      <div class="sidebar-label">WORKSPACE</div>
+      <div class="sidebar-label">DOCUMENT WORKSPACE</div>
       <section class="document-card" aria-live="polite">
         <div class="card-heading"><span class="file-icon" aria-hidden="true">PDF</span><span>Knowledge source</span></div>
         <div id="document-empty" class="empty-document">
@@ -41,35 +42,84 @@
         <button id="clear-document" class="text-button" type="button" hidden>Clear current document</button>
       </section>
       <div class="sidebar-footer">
-        <span class="privacy-dot"></span><span>Private, local document processing</span>
-        <small>PDF content is used only to answer your questions.</small>
+        <span class="privacy-dot"></span><span>Private, local processing</span>
+        <small>Chat, document Q&amp;A, and actions stay on this computer.</small>
       </div>
     </aside>
 
     <main class="main-panel">
       <header class="topbar">
-        <div><div class="eyebrow">YOUR DOCUMENT, UNDERSTOOD</div><h1>Ask JARVIS</h1></div>
+        <div><div id="mode-eyebrow" class="eyebrow">YOUR DOCUMENT, UNDERSTOOD</div><h1 id="mode-title">Document Q&amp;A</h1></div>
         <div class="connection-pill"><i></i><span>LOCAL AI</span></div>
       </header>
-      <section class="chat-area" aria-label="Document conversation">
-        <div id="welcome" class="welcome-state">
-          <div class="welcome-glyph" aria-hidden="true"><svg viewBox="0 0 52 52"><path d="M26 5 44 15.5v21L26 47 8 36.5v-21L26 5Z"/><path d="M18 22c1.8-2.7 4.5-4 8-4s6.2 1.3 8 4M18 30c1.8 2.7 4.5 4 8 4s6.2-1.3 8-4M26 18v16"/></svg></div>
-          <span class="welcome-kicker">DOCUMENT ASSISTANT</span>
-          <h2>Good afternoon.<br><em>What would you like to know?</em></h2>
-          <p>Upload a PDF on the left and ask questions. JARVIS will search its contents and show exactly where each answer came from.</p>
-          <div class="suggestion-row"><span>Try asking</span><button type="button" class="suggestion" data-question="Summarize the main topic of this document.">Summarize this document <b>↗</b></button></div>
-        </div>
-        <div id="messages" class="messages" aria-live="polite" aria-relevant="additions text"></div>
+
+      <nav class="mode-nav" aria-label="Assistant modes">
+        <button type="button" class="mode-tab" data-mode-button="chat" aria-pressed="false">AI Chat</button>
+        <button type="button" class="mode-tab active" data-mode-button="document" aria-pressed="true">Document Q&amp;A</button>
+        <button type="button" class="mode-tab" data-mode-button="actions" aria-pressed="false">Computer Actions</button>
+      </nav>
+
+      <section id="mode-chat" class="mode-view" hidden aria-label="AI Chat">
+        <section class="chat-area">
+          <div id="chat-welcome" class="welcome-state">
+            <div class="welcome-glyph" aria-hidden="true"><svg viewBox="0 0 52 52"><path d="M26 5 44 15.5v21L26 47 8 36.5v-21L26 5Z"/><path d="M18 22c1.8-2.7 4.5-4 8-4s6.2 1.3 8 4M18 30c1.8 2.7 4.5 4 8 4s6.2-1.3 8-4M26 18v16"/></svg></div>
+            <span class="welcome-kicker">AI CHAT</span>
+            <h2>How can I help?<br><em>Ask JARVIS anything.</em></h2>
+            <p>Chat with your locally configured assistant. This mode does not access documents or run computer actions.</p>
+          </div>
+          <div id="chat-messages" class="messages" aria-live="polite" aria-relevant="additions text"></div>
+        </section>
+        <section class="composer-wrap">
+          <form id="chat-form" class="composer">
+            <textarea id="chat-input" rows="1" placeholder="Message JARVIS…" aria-label="Message JARVIS"></textarea>
+            <button id="chat-send" class="send-button" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </form>
+          <div class="composer-foot"><span>Enter to send · Shift + Enter for a new line</span><button id="clear-chat" class="subtle-button" type="button">Clear chat</button></div>
+        </section>
       </section>
-      <section class="composer-wrap">
-        <div id="inline-error" class="inline-error" role="alert" hidden></div>
-        <form id="ask-form" class="composer">
-          <textarea id="question" rows="1" placeholder="Upload a PDF to start asking questions…" aria-label="Ask about your document" disabled></textarea>
-          <button id="send-button" class="send-button" type="submit" aria-label="Send question" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        </form>
-        <div class="composer-foot"><span><kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for a new line</span><span>Answers grounded in your selected document</span></div>
+
+      <section id="mode-document" class="mode-view" aria-label="Document Q&amp;A">
+        <section class="chat-area">
+          <div id="welcome" class="welcome-state">
+            <div class="welcome-glyph" aria-hidden="true"><svg viewBox="0 0 52 52"><path d="M26 5 44 15.5v21L26 47 8 36.5v-21L26 5Z"/><path d="M18 22c1.8-2.7 4.5-4 8-4s6.2 1.3 8 4M18 30c1.8 2.7 4.5 4 8 4s6.2-1.3 8-4M26 18v16"/></svg></div>
+            <span class="welcome-kicker">DOCUMENT ASSISTANT</span>
+            <h2>Good afternoon.<br><em>What would you like to know?</em></h2>
+            <p>Upload a PDF on the left and ask questions. JARVIS searches its contents and shows where answers came from.</p>
+            <div class="suggestion-row"><span>Try asking</span><button type="button" class="suggestion" data-question="Summarize the main topic of this document.">Summarize this document <b>↗</b></button></div>
+          </div>
+          <div id="messages" class="messages" aria-live="polite" aria-relevant="additions text"></div>
+        </section>
+        <section class="composer-wrap">
+          <div id="inline-error" class="inline-error" role="alert" hidden></div>
+          <form id="ask-form" class="composer">
+            <textarea id="question" rows="1" placeholder="Upload a PDF to start asking questions…" aria-label="Ask about your document" disabled></textarea>
+            <button id="send-button" class="send-button" type="submit" aria-label="Send question" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </form>
+          <div class="composer-foot"><span><kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for a new line</span><span>Answers grounded in your selected document</span></div>
+        </section>
       </section>
-      <footer class="app-footer"><span>JARVIS <i>•</i> DOCUMENT INTELLIGENCE</span><span>POWERED BY LOCAL AI</span></footer>
+
+      <section id="mode-actions" class="mode-view" hidden aria-label="Computer Actions">
+        <section class="chat-area action-area">
+          <div class="action-intro">
+            <span class="welcome-kicker">CONTROLLED COMPUTER ACTIONS</span>
+            <h2>What should JARVIS do?</h2>
+            <p>Only the supported, fixed actions are available. JARVIS does not run shell commands or use the AI model to choose actions.</p>
+            <div class="action-capabilities">Tell the time · Open an approved app · List Downloads · Create a folder</div>
+          </div>
+          <div id="action-result" class="action-result" role="status" aria-live="polite" hidden></div>
+        </section>
+        <section class="composer-wrap">
+          <div id="action-error" class="inline-error" role="alert" hidden></div>
+          <form id="action-form" class="composer">
+            <textarea id="action-input" rows="1" placeholder="For example: Open Notepad" aria-label="Computer action request"></textarea>
+            <button id="action-send" class="send-button" type="submit" aria-label="Send action request"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          </form>
+          <div class="composer-foot"><span>One supported action per request</span><span>Actions are limited to approved tools and directories</span></div>
+        </section>
+      </section>
+
+      <footer class="app-footer"><span>JARVIS <i>•</i> LOCAL AI ASSISTANT</span><span>PROCESSED ON THIS DEVICE</span></footer>
     </main>
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

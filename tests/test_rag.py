@@ -276,7 +276,12 @@ class WebApiTests(unittest.TestCase):
 
     def request(self, method: str, path: str, body: bytes = b"", headers: dict[str, str] | None = None):
         connection = HTTPConnection("127.0.0.1", self.port, timeout=5)
-        connection.request(method, path, body=body, headers=headers or {})
+        request_headers = dict(headers or {})
+        if method == "POST":
+            request_headers.setdefault("Origin", f"http://127.0.0.1:{self.port}")
+            request_headers.setdefault("X-JARVIS-CSRF", self.server.csrf_token)
+            request_headers.setdefault("Sec-Fetch-Site", "same-origin")
+        connection.request(method, path, body=body, headers=request_headers)
         response = connection.getresponse()
         result = (response.status, response.getheader("Content-Type"), response.read())
         connection.close()

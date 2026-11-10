@@ -1,15 +1,11 @@
 # JARVIS
 
-JARVIS is a Windows-first local AI assistant. The repository includes Phase 0
-configuration, Phase 1 terminal text chat, Phase 2 explicit voice chat, and a
-local PDF question-answering demo with a browser interface.
-
-The faculty demo workflow is: upload a text-based PDF, wait for **Document
-ready**, ask questions in the browser, then review the answer and source page
-badges. PDF extraction, embeddings, and vector search run locally. The browser
-backend reuses the existing `ChatService` and configured Ollama provider for
-Llama3 answers. Document text is reference material only and cannot trigger
-computer actions.
+JARVIS is a Windows-first local AI assistant. Its dashboard has separate AI
+Chat, Document Q&A, and Computer Actions modes. PDF extraction, embeddings,
+and vector search run locally. The dashboard reuses `ChatService`,
+`RagService`, `CommandRouter`, and `ToolRegistry`; document text cannot trigger
+computer actions, and computer actions are never sent to the LLM. Voice remains
+CLI-only.
 
 ## Requirements
 
@@ -44,20 +40,24 @@ cloud service or API key is used. Keep the existing Llama3 model; do not pull a
 replacement model for this demo. Start the Ollama Windows app or `ollama serve`
 before JARVIS.
 
-## Start the PDF demo
+## Start the local dashboard
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.web
 ```
 
-JARVIS binds to `127.0.0.1` and opens the browser. Use **Choose a PDF**, watch
-indexing progress, and wait for the green **Document ready** state. Ask a
-question in the chat panel; source pages appear below answers when relevant
-content was retrieved. You can ask multiple questions without re-uploading.
-Choose another PDF to replace the active document or clear it from the left
-panel. The same PDF uploaded again during the same run reuses the existing
+JARVIS binds only to `127.0.0.1` and opens the browser. Use the dashboard
+navigation to switch between AI Chat, Document Q&A, and Computer Actions.
+Document Q&A preserves PDF upload, indexing progress, document replacement,
+and source-page badges. The same PDF uploaded again during a run reuses its
 index. Uploaded bytes and the active vector index stay in memory and disappear
 when JARVIS exits; PDF files are not copied into the project.
+
+Mutating requests require the expected loopback `Host`, same-origin `Origin`,
+the per-process `X-JARVIS-CSRF` token supplied in the dashboard page, and a
+same-origin `Sec-Fetch-Site` value when that browser header is present. CORS is
+not enabled. These browser protections do not authenticate malicious local
+processes running as the same Windows user.
 
 ## Existing terminal interface
 
@@ -75,7 +75,7 @@ its implementation was not modified by the PDF demo work.
 The voice command requires the configured local Sherpa Zipformer and Piper
 assets under `data/models/`, plus a working microphone and speakers. Device,
 model paths, and time limit are configurable in `.env.example`. Voice assets
-are unnecessary for the browser PDF demo.
+are unnecessary for the browser dashboard.
 
 ## Terminal computer commands (Phase 3)
 
@@ -108,9 +108,10 @@ The configured roots are pinned to their canonical startup paths and checked
 for reparse points on each operation. Folder creation rechecks the root before
 and after `mkdir`; Windows path-based operations still have a narrow concurrent
 path-replacement race because Python does not bind this operation to a verified
-directory handle. No files are deleted or overwritten. The computer-action
-tools are currently available in the terminal only; the PDF web assistant
-remains document-only.
+directory handle. No files are deleted or overwritten. The same tools are
+available in the dashboard's Computer Actions mode. It accepts deterministic
+supported requests only; unsupported or ambiguous requests do not execute
+tools or fall through to chat.
 
 ## Configuration
 
