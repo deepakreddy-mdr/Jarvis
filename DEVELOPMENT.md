@@ -18,7 +18,7 @@
 | 2 | Voice Input and Voice Output | Implemented; live mic validation pending |
 | 3 | Basic Computer Control | Implemented; 86 automated tests pass |
 | 4 | RAG Knowledge System (local PDF demo) | Implemented; local end-to-end validated |
-| 5 | Unified AI Assistant Dashboard | Implemented; awaiting review |
+| 5 | Unified AI Assistant Dashboard | Complete; committed as `201de32` |
 | 6–10 | Later project phases | Not started |
 
 ## Architecture
@@ -113,6 +113,12 @@ Phase 3 configuration uses `JARVIS_DOWNLOADS_DIRECTORY` and
 
 Phase 5 adds no package dependencies. The dashboard remains plain HTML, CSS,
 and JavaScript served by the Python standard-library server.
+
+The most recent full test run reported 95 tests: 93 passed and 2 failed. The
+failures are `test_loads_dotenv_and_resolves_relative_log_path` and
+`test_all_recognized_computer_commands_bypass_the_llm`; both appear tied to
+Windows temporary-path canonicalization in test expectations/fixtures. They
+remain enabled and must be resolved before claiming a fully passing suite.
 
 ## Development log
 
@@ -214,3 +220,21 @@ and JavaScript served by the Python standard-library server.
   Compile checks, `pip check`, and `git diff --check` pass. Controlled Notepad
   and Calculator launch requests returned successfully through the fixed
   registry; visible window interaction was not independently verified.
+
+### Phase 5 – Unified AI Assistant Dashboard
+
+- Added separate AI Chat and Computer Actions API routes while retaining the
+  PDF status, upload, question, and clear endpoints. The dashboard has three
+  distinct modes and reuses the existing `ChatService`, `RagService`,
+  `CommandRouter`, `ToolRegistry`, and safety policy.
+- Kept the server bound to `127.0.0.1`; added expected Host, same-origin
+  Origin, per-process CSRF, and `Sec-Fetch-Site` validation for mutations,
+  including document clearing. CORS is not enabled. These protections do not
+  authenticate hostile local processes running as the same Windows user.
+- Added dashboard API/security regression tests and updated the existing RAG
+  HTTP test client to use the CSRF protection. No package dependencies or
+  Phase 2 voice files were changed.
+- The latest recorded full suite ran 95 tests: 93 passed and 2 failed in
+  Windows temporary-path assertions/fixtures. See the test-status note above;
+  the failures remain enabled.
+- Committed as `201de32` (`feat: integrate JARVIS unified assistant dashboard`).

@@ -1,159 +1,202 @@
-# JARVIS
+# JARVIS — Local AI Desktop Assistant
 
-JARVIS is a Windows-first local AI assistant. Its dashboard has separate AI
-Chat, Document Q&A, and Computer Actions modes. PDF extraction, embeddings,
-and vector search run locally. The dashboard reuses `ChatService`,
-`RagService`, `CommandRouter`, and `ToolRegistry`; document text cannot trigger
-computer actions, and computer actions are never sent to the LLM. Voice remains
-CLI-only.
+JARVIS is a Windows-first, local AI desktop assistant built as a final-year engineering project. It combines local Ollama chat, an optional CLI voice interface, tightly scoped computer actions, local PDF retrieval-augmented generation (RAG), and a localhost web dashboard.
 
-## Requirements
+The dashboard has three independent modes: **AI Chat**, **Document Q&A**, and **Computer Actions**. Computer actions use a fixed deterministic router and tool registry; the LLM cannot invent or execute commands. Document questions use a separate RAG path and cite source pages.
 
-- Windows 10 or later, 64-bit; Python 3.13.x (existing `.venv` uses 3.13.16).
-- Ollama running locally with cached `llama3:latest` and
-  `all-minilm:latest` models.
-- A text-based PDF, at most 25 MB and 500 pages. Image-only/scanned PDFs are not
-  supported because OCR is outside this demo.
-- Microphone/speakers and local speech assets are only needed for the separate
-  Phase 2 `/voice` CLI command, not for the PDF demo.
+## Project overview
 
-## Setup
+JARVIS is designed to demonstrate how local language models can be combined with retrieval, speech, and controlled desktop tools while retaining explicit boundaries around computer actions. Chat and document processing use a local Ollama service. PDF files and the active vector index are held in memory for the running process and are not saved into the repository.
 
-In PowerShell from the repository root:
+## Features
 
-```powershell
-if (-not (Test-Path .venv\Scripts\python.exe)) { python -m venv .venv }
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+- Local text chat through Ollama and the configured `llama3:latest` model.
+- Browser dashboard served only from `127.0.0.1`.
+- Document Q&A for selectable-text PDFs, including page-aware retrieval and source-page badges.
+- Computer Actions mode for a small fixed set of supported, validated operations.
+- CLI-only, explicit one-turn voice mode using Sherpa-ONNX and Piper; no always-listening behavior.
+- Configurable settings in `.env`, with `.env.example` containing examples only.
+- Privacy-conscious logs that omit prompts, document text, transcripts, and sensitive filenames.
+
+## Architecture
+
+```text
+Terminal text ──┐
+                ├── ChatService ── ChatProvider ── local Ollama
+Dashboard chat ─┘
+
+Dashboard PDF ── RAG service ── pypdf extraction ── page-aware chunks
+                                  └── Ollama embeddings ── NumPy similarity index
+                                                          └── ChatService ── answer + pages
+
+Dashboard action / terminal command ── CommandRouter ── ToolRegistry
+                                                        └── safety policy + fixed handlers
+
+CLI /voice ── Sherpa-ONNX STT ── ChatService ── Piper TTS
 ```
 
-Confirm Ollama and the cached models:
+The web server reuses the existing chat, RAG, router, registry, and safety components. It does not expose shell execution or arbitrary executable paths. Mutating web requests require loopback Host/origin checks and a per-process CSRF token. These browser protections do not authenticate malicious local processes running as the same Windows user.
+
+## Technologies
+
+- Python 3.13.x
+- Ollama with `llama3:latest` and `all-minilm:latest`
+- NumPy and pypdf
+- Sherpa-ONNX, sounddevice, and Piper TTS for the optional CLI voice interface
+- Python standard-library `urllib`, `http.server`, and JSON support
+- HTML, CSS, and JavaScript frontend
+
+## Installation
+
+### Prerequisites
+
+- Windows 10 or later, 64-bit.
+- Python 3.13.x.
+- Ollama installed and running locally for chat and RAG.
+- Enough disk space and memory for the Ollama models you choose to run. Model resources depend on the selected Ollama model and quantization.
+
+### Create the environment
+
+From the project directory in PowerShell:
 
 ```powershell
-ollama --version
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+If `.env` already exists, keep it; do not overwrite local configuration. The `.env` file is ignored by Git. Edit it locally only, and never place credentials in tracked source files.
+
+Install or start Ollama separately, then obtain the configured models if they are not already present:
+
+```powershell
+ollama pull llama3:latest
+ollama pull all-minilm:latest
 ollama list
 ```
 
-If `all-minilm:latest` is not in the local list, download this one small
-embedding model once with `ollama pull all-minilm:latest` (about 46 MB). No
-cloud service or API key is used. Keep the existing Llama3 model; do not pull a
-replacement model for this demo. Start the Ollama Windows app or `ollama serve`
-before JARVIS.
+The embedding model is used for local PDF retrieval. No cloud API key is required by the current configuration. Ollama model downloads can be large; check the model requirements before downloading.
 
-## Start the local dashboard
+### Optional voice assets
+
+Voice is not used by the web dashboard. The CLI `/voice` command also requires the configured Sherpa-ONNX English model files and Piper `en_US-lessac-medium` voice files under the ignored `data/models/` directory. These model assets are intentionally not included in Git. See the paths in `.env.example` and use the respective upstream project/model distribution instructions.
+
+## Setup and configuration
+
+`.env.example` contains non-secret defaults for the local Ollama endpoint and model names, generation settings, speech asset paths, and the approved Downloads and folder-creation roots. Copy it to `.env` and adjust only the values you need. Environment variables take precedence over `.env` values.
+
+The Ollama endpoint is restricted to loopback HTTP. The computer-action filesystem roots default to the current user's Downloads and Documents folders and are validated when used. Read [docs/SAFETY.md](docs/SAFETY.md) before using computer actions.
+
+## Run JARVIS
+
+Start the Ollama desktop app or service first. Then start the dashboard:
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.web
 ```
 
-JARVIS binds only to `127.0.0.1` and opens the browser. Use the dashboard
-navigation to switch between AI Chat, Document Q&A, and Computer Actions.
-Document Q&A preserves PDF upload, indexing progress, document replacement,
-and source-page badges. The same PDF uploaded again during a run reuses its
-index. Uploaded bytes and the active vector index stay in memory and disappear
-when JARVIS exits; PDF files are not copied into the project.
+JARVIS prints its local URL and opens the browser. The server binds only to `127.0.0.1`. Keep the terminal open while using the dashboard; press `Ctrl+C` there to stop it.
 
-Mutating requests require the expected loopback `Host`, same-origin `Origin`,
-the per-process `X-JARVIS-CSRF` token supplied in the dashboard page, and a
-same-origin `Sec-Fetch-Site` value when that browser header is present. CORS is
-not enabled. These browser protections do not authenticate malicious local
-processes running as the same Windows user.
-
-## Existing terminal interface
+The terminal assistant is available separately:
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.main
 ```
 
-Type a message for Phase 1 chat. `/voice` explicitly starts one Phase 2 voice
-turn. JARVIS captures one utterance through the configured microphone, sends
-the transcript through the same ChatService, and plays the answer through the
-configured speakers. The microphone is not always listening and audio is not
-saved. Enter `/exit` or `/quit` to close the CLI. Voice remains available and
-its implementation was not modified by the PDF demo work.
+Type a chat message or enter `/voice` for one explicit voice turn. Enter `/exit` or `/quit` to leave.
 
-The voice command requires the configured local Sherpa Zipformer and Piper
-assets under `data/models/`, plus a working microphone and speakers. Device,
-model paths, and time limit are configurable in `.env.example`. Voice assets
-are unnecessary for the browser dashboard.
+## Dashboard modes
 
-## Terminal computer commands (Phase 3)
+### AI Chat
 
-The terminal assistant supports a fixed set of single actions: report the
-current local time; open Notepad, Calculator, VS Code, or Chrome; list regular
-files directly inside the configured Downloads directory; and create one
-folder inside the configured creation directory. Example requests include
-`What time is it?`, `Open Notepad`, `List files in Downloads`, and
-`Create a folder named Course Notes`.
+Select **AI Chat**, enter a question, and send it to the configured local Ollama model. Recent turns are kept temporarily in browser memory for conversation context; they are not persistent memory.
 
-Computer actions are routed deterministically before normal chat. They do not
-go through the LLM, and the LLM cannot select or invent executable commands.
-Only the fixed application mappings are launchable. VS Code and Chrome are
-reported unavailable unless found at one of the supported system-wide Windows
-install locations under Program Files. Per-user installs are intentionally not
-discovered because their executable directories are user-writable. Every
-candidate must remain inside its mapped installation root, and candidates
-whose path chain contains a symbolic link, junction, or other detectable
-reparse point are rejected. Launches use argument lists with `shell=False`.
-The checks do not authenticate binary signatures or prevent replacement of a
-binary after validation; they reduce exposure by restricting discovery to
-fixed system-wide locations and do not claim to eliminate local TOCTOU attacks.
+### Document Q&A
 
-`JARVIS_DOWNLOADS_DIRECTORY` and `JARVIS_FOLDER_CREATION_DIRECTORY` in `.env`
-set the approved filesystem roots. They default to the current user's
-`Downloads` and `Documents` directories. JARVIS resolves and checks each root
-before use, lists only direct regular files (not subdirectories or links), and
-creates a single validated folder name without overwriting an existing item.
-The configured roots are pinned to their canonical startup paths and checked
-for reparse points on each operation. Folder creation rechecks the root before
-and after `mkdir`; Windows path-based operations still have a narrow concurrent
-path-replacement race because Python does not bind this operation to a verified
-directory handle. No files are deleted or overwritten. The same tools are
-available in the dashboard's Computer Actions mode. It accepts deterministic
-supported requests only; unsupported or ambiguous requests do not execute
-tools or fall through to chat.
+Select **Document Q&A**, upload a selectable-text PDF, and wait until the document is ready. Ask one or more questions without re-uploading. Relevant answers show source-page badges. Uploading another PDF replaces the active document; **Clear current document** clears it. PDFs and the vector index are held in memory until JARVIS exits.
 
-## Configuration
+### Computer Actions
 
-`.env.example` lists the non-secret settings. Copy it to `.env`; process
-environment values take precedence. Never add secrets to source files.
+Select **Computer Actions** and request one supported operation at a time. Supported operations are:
 
-- `JARVIS_LLM_PROVIDER`, `JARVIS_OLLAMA_BASE_URL`, `JARVIS_OLLAMA_MODEL`,
-  `JARVIS_LLM_TIMEOUT_SECONDS`: existing local chat settings. Endpoint
-  validation accepts loopback HTTP only.
-- `JARVIS_OLLAMA_EMBEDDING_MODEL`: Ollama embedding model used for RAG
-  (default `all-minilm:latest`).
-- `JARVIS_SYSTEM_PROMPT`, `JARVIS_LLM_NUM_PREDICT`,
-  `JARVIS_LLM_TEMPERATURE`: existing text assistant prompt and sampling.
-- `JARVIS_DOWNLOADS_DIRECTORY`, `JARVIS_FOLDER_CREATION_DIRECTORY`: approved
-  Phase 3 filesystem roots used by terminal computer actions.
-- Phase 0 logging and Phase 2 local speech paths/device settings remain as
-  documented in `.env.example`.
+- Report local time.
+- Open Notepad or Calculator, or open VS Code/Chrome when found in approved system-wide installation locations.
+- List regular files directly inside the configured Downloads directory.
+- Create one folder, by name only, inside the configured folder-creation directory.
 
-## Local RAG behavior and limits
+Unsupported or ambiguous requests ask for clarification or are denied. This mode does not use the LLM to choose an action. It cannot run arbitrary commands, delete files, or accept executable paths from the user.
 
-`pypdf` extracts selectable text page by page. Chunks retain the PDF's display
-name, document hash, and 1-based page number. Ollama creates local embeddings;
-NumPy performs normalized cosine similarity. Relevant passages are passed to
-the existing local ChatService with a system instruction to answer only from
-the supplied document and cite page markers. If retrieval does not meet the
-minimum relevance threshold, JARVIS says that it could not find enough
-information and does not ask Llama3 to answer from general knowledge.
+## Project structure
 
-The demo supports one active document, up to 25 MB/500 pages, with no OCR and no
-persistent index. Answers from Llama3 are generated and may still be imperfect;
-check the cited PDF pages during the faculty demo.
+```text
+app/
+  providers/   Chat provider interface and Ollama client
+  rag/         PDF extraction, chunking, embeddings, index, and service
+  safety/      Default-deny action policy
+  tools/       Fixed computer-tool registry and deterministic router
+  voice/       Sherpa-ONNX STT, Piper TTS, and voice coordinator
+  web/         Local HTTP server and static dashboard
+  chat.py      Shared ChatService
+  cli.py       Terminal workflow
+  config.py    Environment-based configuration
+  main.py      CLI entry point
+docs/          Safety and development documentation
+tests/         Phase 0–5 unit and API tests
+```
 
-## Verification
+Local-only `.env`, virtual environment, logs, temporary data, and model files are excluded by `.gitignore`.
+
+## Completed phases
+
+| Phase | Scope | Status |
+| --- | --- | --- |
+| 0 | Project foundation, configuration, logging, and safety rules | Complete |
+| 1 | Local Ollama text chat | Complete |
+| 2 | CLI voice interface with Sherpa-ONNX and Piper | Implemented; recognition accuracy/live validation remains limited |
+| 3 | Fixed, safety-checked basic computer control | Complete |
+| 4 | Local PDF RAG with page citations | Complete |
+| 5 | Unified localhost dashboard | Complete; committed as `201de32` |
+
+## Verification status
+
+The latest recorded full test run executed 95 tests: **93 passed and 2 failed**. The failures were `test_loads_dotenv_and_resolves_relative_log_path` and `test_all_recognized_computer_commands_bypass_the_llm`, both associated with Windows temporary-path canonicalization in test expectations/fixtures. They have not been hidden or disabled. Re-run the suite in your environment before relying on those behaviors:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -v
-.\.venv\Scripts\python.exe -m compileall -q app tests
+.\.venv\Scripts\python.exe -m compileall app tests
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-Automated tests use fakes for LLM and embeddings, so they do not need audio
-hardware or Ollama. A real RAG test requires the two cached local models, a
-running Ollama service, and a text-based PDF.
+Automated model tests use fakes; a working dashboard chat/RAG session also needs the Ollama service and configured models available locally.
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for architecture and progress notes.
+## Current limitations
+
+- Scanned/image-only PDFs are unsupported; there is no OCR.
+- One active PDF is supported. Uploads and vectors are not persisted between runs.
+- PDF upload is limited to 25 MB, 500 pages, and 3,000 chunks.
+- Local model response time and quality depend on the host hardware and selected models. RAG answers can still be imperfect; review the cited pages.
+- Voice remains CLI-only, and the current Sherpa transcription quality is not reliable enough for command-critical use.
+- Computer control is limited to the fixed allowlist. Windows path checks reduce risk but cannot eliminate local filesystem race conditions; browser controls do not stop hostile local processes running as the same user.
+- Phases 6–10 are not implemented.
+
+## Roadmap
+
+- Phase 6: Agent planning and multi-step tasks.
+- Phase 7: Browser and web automation.
+- Phase 8: Screen understanding.
+- Phase 9: Advanced memory and personalization.
+- Phase 10: Final testing, security review, documentation, and demo hardening.
+
+## Author and contributors
+
+- **Author:** [Deepak Reddy](https://github.com/deepakreddy-mdr)
+- Contributions and future-phase work are welcome through GitHub issues and pull requests.
+
+## GitHub topics
+
+Suggested repository topics: `artificial-intelligence`, `python`, `ollama`, `rag`, `llm`, `voice-assistant`, `desktop-assistant`, `sherpa-onnx`.
+
+## License
+
+No license file is currently included. Public visibility allows people to view the project, but reuse and redistribution are not granted until a license is chosen.

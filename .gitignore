@@ -12,17 +12,30 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+pip-wheel-metadata/
 
 # Logs, local data, and temporary files
 data/logs/
 data/memory/
 data/models/
 .tmp/
+logs/
 *.log
 
-# Common editor and test artifacts
+# Windows and editor artifacts
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
 .vscode/
 .idea/
-.pytest_cache/
+.vs/
+
+# Test and coverage artifacts
 .coverage
 htmlcov/
